@@ -155,7 +155,6 @@ object Prefs {
             profile.packageName == packageName.trim() ||
                 (profile.id == "whatsapp" && packageName.startsWith("com.whatsapp")) ||
                 (profile.id == "telegram" && packageName.startsWith("org.telegram")) ||
-                (profile.id == "instagram" && packageName.startsWith("com.instagram")) ||
                 (profile.id == "instagram" && packageName.startsWith("com.instagram"))
         }
         if (existing.isNotEmpty()) {
