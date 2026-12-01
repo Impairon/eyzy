@@ -1118,7 +1118,7 @@ class MainActivity : FragmentActivity() {
 
     private fun showCompassCalibrationPrompt() {
         val guide = TextView(this).apply {
-            text = "∞\n\nMove the phone slowly in a wide figure-eight for 5–10 seconds.\n\nTilt and rotate it through different angles, then hold it still for a moment.\n\nDo this away from laptops, magnets, car mounts, speakers, and metal objects. If the compass still reports Low or Unreliable, repeat in a different spot."
+            text = "∞\n\n" + translate("Move the phone slowly in a wide figure-eight for 5–10 seconds.\n\nTilt and rotate it through different angles, then hold it still for a moment.\n\nDo this away from laptops, magnets, car mounts, speakers, and metal objects. If the compass still reports Low or Unreliable, repeat in a different spot.")
             textSize = 16f
             gravity = Gravity.CENTER
             setTextColor(secondary)
