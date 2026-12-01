@@ -2174,7 +2174,8 @@ class MainActivity : FragmentActivity() {
 
     private fun monthlyPrayerCard(): View = card("Monthly prayer timetable") { body ->
         addText(body, "The current month's timetable is saved on this device and remains available offline.")
-        val rows = parseMonthlyPrayerTimes(Prefs.prayerMonthTimes(this))
+        val cacheMatchesCurrentLocation = Prefs.prayerMonth(this) == currentMonthCacheKey()
+        val rows = if (cacheMatchesCurrentLocation) parseMonthlyPrayerTimes(Prefs.prayerMonthTimes(this)) else emptyList()
         if (rows.isEmpty()) {
             addText(body, "No monthly timetable cached yet. Connect once to download it.")
         } else {
