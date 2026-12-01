@@ -23,6 +23,10 @@ object Prefs {
     private const val KEY_PRAYER_DATE = "prayer_date"
     private const val KEY_PRAYER_TIMES = "prayer_times"
     private const val KEY_PRAYER_METHOD = "prayer_method"
+    private const val KEY_PRAYER_MONTH = "prayer_month"
+    private const val KEY_PRAYER_MONTH_TIMES = "prayer_month_times"
+    private const val KEY_ASR_SCHOOL = "prayer_asr_school"
+    private const val KEY_TRAVEL_MODE = "prayer_travel_mode"
     private const val KEY_MANUAL_RECT = "manual_hide_rect"
     private const val KEY_MANUAL_VISIBLE = "manual_hide_visible"
     private const val KEY_TILE_ACTION = "tile_action"
@@ -263,8 +267,18 @@ object Prefs {
         store(c).getInt(KEY_PRAYER_METHOD, 5)
 
     fun setPrayerMethod(c: Context, method: Int) =
-        store(c).edit()
-            .putInt(KEY_PRAYER_METHOD, method).remove(KEY_PRAYER_DATE).apply()
+        store(c).edit().putInt(KEY_PRAYER_METHOD, method)
+            .remove(KEY_PRAYER_DATE).remove(KEY_PRAYER_MONTH).remove(KEY_PRAYER_MONTH_TIMES).apply()
+    fun asrSchool(c: Context) = store(c).getInt(KEY_ASR_SCHOOL, 0)
+    fun setAsrSchool(c: Context, school: Int) =
+        store(c).edit().putInt(KEY_ASR_SCHOOL, school.coerceIn(0, 1))
+            .remove(KEY_PRAYER_DATE).remove(KEY_PRAYER_MONTH).remove(KEY_PRAYER_MONTH_TIMES).apply()
+    fun travelMode(c: Context) = store(c).getBoolean(KEY_TRAVEL_MODE, false)
+    fun setTravelMode(c: Context, enabled: Boolean) = store(c).edit().putBoolean(KEY_TRAVEL_MODE, enabled).apply()
+    fun prayerMonth(c: Context) = store(c).getString(KEY_PRAYER_MONTH, "") ?: ""
+    fun prayerMonthTimes(c: Context) = store(c).getString(KEY_PRAYER_MONTH_TIMES, "") ?: ""
+    fun setPrayerMonthCache(c: Context, month: String, json: String) =
+        store(c).edit().putString(KEY_PRAYER_MONTH, month).putString(KEY_PRAYER_MONTH_TIMES, json).apply()
 
     fun useGps(c: Context) =
         store(c).getBoolean(KEY_USE_GPS, true)
