@@ -2336,7 +2336,7 @@ class MainActivity : FragmentActivity() {
                 val date = day.optJSONObject("date")?.optJSONObject("gregorian")
                 val timings = day.optJSONObject("timings") ?: return@mapNotNull null
                 listOf(date?.optString("day").orEmpty().ifBlank { (index + 1).toString() }) +
-                    listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha").map { timings.optString(it).substringBefore(" ").take(5) }
+                    listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha").map { formatPrayerTime(timings.optString(it).substringBefore(" ").take(5)) }
             }
         }.getOrDefault(emptyList())
     }
