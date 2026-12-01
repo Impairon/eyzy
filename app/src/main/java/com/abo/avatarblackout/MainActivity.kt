@@ -2059,7 +2059,6 @@ class MainActivity : FragmentActivity() {
             val refresh = actionButton("Update prayer times")
             refresh.setOnClickListener {
                 Prefs.setUseGps(this, gps.isChecked)
-                Prefs.setCoordinates(this, latitude.text.toString().trim(), longitude.text.toString().trim())
                 updatePrayerTimes(gps.isChecked, latitude.text.toString(), longitude.text.toString())
             }
             it.addView(refresh)
@@ -2152,7 +2151,6 @@ class MainActivity : FragmentActivity() {
                 if (activeLocationListener !== this) return
                 activeLocationListener = null
                 runCatching { manager.removeUpdates(this) }
-                Prefs.setCoordinates(this@MainActivity, location.latitude.toString(), location.longitude.toString())
                 fetchPrayerTimesFor(location.latitude, location.longitude)
             }
         }
@@ -2214,13 +2212,8 @@ class MainActivity : FragmentActivity() {
                     PrayerTimeMath.shouldRefreshAfterTravel(distance[0])
                 }
                 if (movedEnough) {
-                    Prefs.setCoordinates(
-                        this@MainActivity,
-                        location.latitude.toString(),
-                        location.longitude.toString()
-                    )
-                    // Invalidate an older city's pending monthly response immediately.
-                    fetchMonthlyPrayerTimesFor(location.latitude, location.longitude)
+                    // Keep the last successful location/cache intact until the new
+                    // city's daily timings have actually been fetched.
                     fetchPrayerTimesFor(location.latitude, location.longitude, force = true)
                 }
             }
@@ -2369,8 +2362,8 @@ class MainActivity : FragmentActivity() {
             distanceForTravel(oldLat, oldLon, location.first, location.second)
         val moved = distance == null || PrayerTimeMath.shouldRefreshAfterTravel(distance)
         if (moved) {
-            Prefs.setCoordinates(this, location.first.toString(), location.second.toString())
-            fetchMonthlyPrayerTimesFor(location.first, location.second)
+            // fetchPrayerTimesFor persists the new coordinates only after success,
+            // preserving the last valid offline timetable if the network is unavailable.
             fetchPrayerTimesFor(location.first, location.second, force = true)
         }
     }
