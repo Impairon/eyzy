@@ -1927,7 +1927,7 @@ class MainActivity : FragmentActivity() {
         content.addView(qiblaAction)
         val date = todayKey()
         val times = parsePrayerTimes(Prefs.prayerTimes(this))
-        val rawTimes = parsePrayerTimesRaw(Prefs.prayerTimes(this))
+        val rawTimes = if (Prefs.prayerDate(this) == date) parsePrayerTimesRaw(Prefs.prayerTimes(this)) else emptyMap()
         val countdownCard = card("Next prayer") {
             val nextName = TextView(this).apply { textSize = 24f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(purple) }
             val remaining = TextView(this).apply { textSize = 14f; gravity = Gravity.CENTER; setTextColor(secondary) }
