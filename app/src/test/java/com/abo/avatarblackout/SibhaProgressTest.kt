@@ -28,4 +28,13 @@ class SibhaProgressTest {
     fun negativeCountsAreTreatedAsZero() {
         assertEquals(0, SibhaProgress.progress(-1))
     }
+
+    @Test
+    fun completionHappensAtEachThirtyThreeCountBoundary() {
+        assertEquals(false, SibhaProgress.isCycleComplete(0))
+        assertEquals(false, SibhaProgress.isCycleComplete(32))
+        assertEquals(true, SibhaProgress.isCycleComplete(33))
+        assertEquals(false, SibhaProgress.isCycleComplete(34))
+        assertEquals(true, SibhaProgress.isCycleComplete(66))
+    }
 }

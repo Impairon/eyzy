@@ -11,4 +11,7 @@ object SibhaProgress {
         if (totalCount <= 0) return 0
         return ((totalCount - 1) % CYCLE_SIZE) + 1
     }
+
+    fun isCycleComplete(totalCount: Int): Boolean =
+        totalCount > 0 && totalCount % CYCLE_SIZE == 0
 }

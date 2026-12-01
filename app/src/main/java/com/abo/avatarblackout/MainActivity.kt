@@ -1053,29 +1053,32 @@ class MainActivity : FragmentActivity() {
                 translate("Cycle progress: %1\$d / 33"),
                 progress
             )
-            undo.isEnabled = total > 0
-            undo.alpha = if (total > 0) 1f else 0.45f
+            val canUndo = Prefs.canUndoSibha(this@MainActivity)
+            undo.isEnabled = canUndo
+            undo.alpha = if (canUndo) 1f else 0.45f
         }
         val bead = Button(this).apply {
             text = "Tap to count"
             textSize = 24f
-            minHeight = dp(180)
+            minHeight = dp(240)
+            isAllCaps = false
+            gravity = Gravity.CENTER
+            setPadding(dp(24), dp(24), dp(24), dp(24))
             setTextColor(Color.WHITE)
+            contentDescription = translate("Large one-handed Sibha counting area")
             background = rounded(purple, 28)
             setOnClickListener {
-                val current = Prefs.sibhaCount(this@MainActivity)
-                if (current == Int.MAX_VALUE) return@setOnClickListener
-                val next = current + 1
-                Prefs.setSibhaCount(this@MainActivity, next)
-                peepIfNeeded(next)
+                if (Prefs.sibhaCount(this@MainActivity) == Int.MAX_VALUE) return@setOnClickListener
+                val next = Prefs.incrementSibhaCount(this@MainActivity)
+                peepIfNeeded(next, vibrate = !SibhaProgress.isCycleComplete(next))
+                if (SibhaProgress.isCycleComplete(next)) vibrateSibhaCompletion()
                 performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
                 update()
             }
         }
         undo = actionButton("Undo")
         undo.setOnClickListener {
-            val current = Prefs.sibhaCount(this@MainActivity)
-            if (current > 0) Prefs.setSibhaCount(this@MainActivity, current - 1)
+            Prefs.undoSibhaCount(this@MainActivity)
             update()
         }
         val reset = actionButton("Reset")
@@ -1097,7 +1100,7 @@ class MainActivity : FragmentActivity() {
         card.addView(cycleProgress, LinearLayout.LayoutParams(-1, dp(8)).apply {
             bottomMargin = dp(18)
         })
-        card.addView(bead, LinearLayout.LayoutParams(-1, dp(180)))
+        card.addView(bead, LinearLayout.LayoutParams(-1, dp(240)))
         content.addView(card)
         content.addView(Space(this), LinearLayout.LayoutParams(1, dp(18)))
         val actions = LinearLayout(this).apply {
@@ -1891,8 +1894,22 @@ class MainActivity : FragmentActivity() {
         )
     }
 
+    private fun vibrateSibhaCompletion() {
+        runCatching {
+            val effect = VibrationEffect.createOneShot(140, VibrationEffect.DEFAULT_AMPLITUDE)
+            if (Build.VERSION.SDK_INT >= 31) {
+                getSystemService(VibratorManager::class.java).defaultVibrator.vibrate(effect)
+            } else if (Build.VERSION.SDK_INT >= 26) {
+                getSystemService(Vibrator::class.java).vibrate(effect)
+            } else {
+                @Suppress("DEPRECATION")
+                getSystemService(Vibrator::class.java).vibrate(140)
+            }
+        }
+    }
+
     @Suppress("DEPRECATION")
-    private fun peepIfNeeded(count: Int) {
+    private fun peepIfNeeded(count: Int, vibrate: Boolean = true) {
         val every = Prefs.sibhaPeepEvery(this)
         if (every <= 0 || count % every != 0) return
         runCatching {
@@ -1902,16 +1919,17 @@ class MainActivity : FragmentActivity() {
                 { runCatching { tone.release() } }, 300
             )
         }
-        runCatching {
-            val effect = VibrationEffect.createOneShot(60, VibrationEffect.DEFAULT_AMPLITUDE)
-            if (Build.VERSION.SDK_INT >= 31) {
-                getSystemService(VibratorManager::class.java).defaultVibrator.vibrate(effect)
-            } else if (Build.VERSION.SDK_INT >= 26) {
-                getSystemService(Vibrator::class.java).vibrate(effect)
-            } else {
-                @Suppress("DEPRECATION")
-                val vibrator = getSystemService(Vibrator::class.java)
-                vibrator.vibrate(60)
+        if (vibrate) {
+            runCatching {
+                val effect = VibrationEffect.createOneShot(60, VibrationEffect.DEFAULT_AMPLITUDE)
+                if (Build.VERSION.SDK_INT >= 31) {
+                    getSystemService(VibratorManager::class.java).defaultVibrator.vibrate(effect)
+                } else if (Build.VERSION.SDK_INT >= 26) {
+                    getSystemService(Vibrator::class.java).vibrate(effect)
+                } else {
+                    @Suppress("DEPRECATION")
+                    getSystemService(Vibrator::class.java).vibrate(60)
+                }
             }
         }
     }

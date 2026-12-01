@@ -10,6 +10,7 @@ object Prefs {
     private fun store(c: Context) = c.getSharedPreferences(FILE, Context.MODE_PRIVATE)
     private const val KEY = "enabled"
     private const val KEY_SIBHA_COUNT = "sibha_count"
+    private const val KEY_SIBHA_UNDO_AVAILABLE = "sibha_undo_available"
     private const val KEY_SIBHA_PEEP_EVERY = "sibha_peep_every"
     private const val KEY_MASK_MODE = "mask_mode"
     private const val KEY_LINE_THICKNESS = "line_thickness_dp"
@@ -247,7 +248,39 @@ object Prefs {
 
     fun setSibhaCount(c: Context, count: Int) =
         store(c).edit()
-            .putInt(KEY_SIBHA_COUNT, count.coerceAtLeast(0)).apply()
+            .putInt(KEY_SIBHA_COUNT, count.coerceAtLeast(0))
+            .putBoolean(KEY_SIBHA_UNDO_AVAILABLE, false)
+            .apply()
+
+    /** Atomically records a count and makes one undo survive page and process changes. */
+    fun incrementSibhaCount(c: Context): Int {
+        val preferences = store(c)
+        val next = (preferences.getInt(KEY_SIBHA_COUNT, 0) + 1).coerceAtLeast(0)
+        preferences.edit()
+            .putInt(KEY_SIBHA_COUNT, next)
+            .putBoolean(KEY_SIBHA_UNDO_AVAILABLE, true)
+            .apply()
+        return next
+    }
+
+    fun canUndoSibha(c: Context): Boolean =
+        store(c).getBoolean(KEY_SIBHA_UNDO_AVAILABLE, false)
+
+    /** Undo is intentionally single-level: the same count cannot be undone twice. */
+    fun undoSibhaCount(c: Context): Boolean {
+        val preferences = store(c)
+        if (!preferences.getBoolean(KEY_SIBHA_UNDO_AVAILABLE, false)) return false
+        val current = preferences.getInt(KEY_SIBHA_COUNT, 0)
+        if (current <= 0) {
+            preferences.edit().putBoolean(KEY_SIBHA_UNDO_AVAILABLE, false).apply()
+            return false
+        }
+        preferences.edit()
+            .putInt(KEY_SIBHA_COUNT, current - 1)
+            .putBoolean(KEY_SIBHA_UNDO_AVAILABLE, false)
+            .apply()
+        return true
+    }
 
     fun sibhaPeepEvery(c: Context) =
         store(c).getInt(KEY_SIBHA_PEEP_EVERY, 0)

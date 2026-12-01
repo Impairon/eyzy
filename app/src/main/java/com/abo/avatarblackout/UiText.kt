@@ -28,6 +28,7 @@ object UiText {
         "Use the ball menu, then choose Add" to "افتح قائمة الأداة ثم اختر إضافة",
         "SIBHA" to "السبحة", "Tap to count" to "اضغط للتسبيح", "Reset" to "تصفير",
         "Undo" to "تراجع", "Reset count?" to "تصفير العدّاد؟",
+        "Large one-handed Sibha counting area" to "منطقة كبيرة للتسبيح بيد واحدة",
         "This will clear the current count." to "سيتم مسح العدد الحالي.",
         "Cycle progress: %1\$d / 33" to "تقدّم الدورة: %1\$d / ٣٣",
         "Qibla finder" to "اتجاه القبلة", "Point your phone to find the direction of the Kaaba in Mecca." to "وجّه هاتفك لمعرفة اتجاه الكعبة المشرفة.",
