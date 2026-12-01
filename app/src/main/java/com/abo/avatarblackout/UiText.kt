@@ -33,6 +33,7 @@ object UiText {
         "Cycle progress: %1\$d / 33" to "تقدّم الدورة: %1\$d / ٣٣",
         "Qibla finder" to "اتجاه القبلة", "Point your phone to find the direction of the Kaaba in Mecca." to "وجّه هاتفك لمعرفة اتجاه الكعبة المشرفة.",
         "Calibrate compass" to "معايرة البوصلة", "I've done it" to "تمت المعايرة", "Skip" to "تخطي",
+        "Move the phone slowly in a wide figure-eight for 5–10 seconds.\\n\\nTilt and rotate it through different angles, then hold it still for a moment.\\n\\nDo this away from laptops, magnets, car mounts, speakers, and metal objects. If the compass still reports Low or Unreliable, repeat in a different spot." to "حرّك الهاتف ببطء في مسار رقم ٨ واسع لمدة ٥ إلى ١٠ ثوانٍ.\\n\\nأمله ودوّره في زوايا مختلفة، ثم ثبّته للحظة.\\n\\nابتعد أثناء ذلك عن الحواسيب والمغناطيس وحوامل السيارات ومكبرات الصوت والأجسام المعدنية. إذا ظلت قراءة البوصلة ضعيفة أو غير موثوقة، كرر الحركة في مكان آخر.",
         "Set your location in the Prayers page first, or enable GPS there, then come back." to "حدّد موقعك من صفحة الصلاة أو فعّل GPS ثم عُد إلى هنا.",
         "Go to Prayers" to "الانتقال إلى الصلاة", "The saved location is invalid. Update it from the Prayers page." to "الموقع المحفوظ غير صالح. حدّثه من صفحة الصلاة.",
         "Finding compass direction…" to "جارٍ تحديد اتجاه البوصلة…",
