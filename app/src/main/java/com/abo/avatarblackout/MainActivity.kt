@@ -2278,7 +2278,7 @@ class MainActivity : FragmentActivity() {
                     val cell = TextView(this).apply {
                         text = value
                         textSize = if (header) 11f else 12f
-                        typeface = if (header) Typeface.DEFAULT_BOLD else Typeface.NORMAL
+                        typeface = if (header) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
                         setTextColor(if (header) purple else Color.WHITE)
                         gravity = Gravity.CENTER
                         setPadding(dp(3), dp(8), dp(3), dp(8))
