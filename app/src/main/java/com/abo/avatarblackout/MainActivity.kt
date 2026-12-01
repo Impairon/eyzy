@@ -276,7 +276,7 @@ class MainActivity : FragmentActivity() {
                 Toast.makeText(this, translate("Layouts imported"), Toast.LENGTH_SHORT).show()
             }
         }.onFailure {
-            Toast.makeText(this, "Backup failed: ${it.message}", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, translate("Backup failed: ${it.message}"), Toast.LENGTH_LONG).show()
         }
     }
 
@@ -1767,14 +1767,14 @@ class MainActivity : FragmentActivity() {
                 val remove = actionButton("Remove")
                 remove.setOnClickListener {
                     AlertDialog.Builder(this@MainActivity)
-                        .setTitle("Remove profile?")
+                        .setTitle(translate("Remove profile?"))
                         .setMessage(profile.name)
-                        .setPositiveButton("Remove") { _, _ ->
+                        .setPositiveButton(translate("Remove")) { _, _ ->
                             Prefs.deleteProfile(this@MainActivity, profile.id)
                             AvatarService.instance?.refresh()
                             showSettings()
                         }
-                        .setNegativeButton("Cancel", null)
+                        .setNegativeButton(translate("Cancel"), null)
                         .show()
                 }
                 row.addView(remove, LinearLayout.LayoutParams(dp(110), dp(52)))
@@ -1845,18 +1845,18 @@ class MainActivity : FragmentActivity() {
 
     private fun showVoiceInstructions() {
         AlertDialog.Builder(this)
-            .setTitle("Change the announcement voice")
-            .setMessage(
+            .setTitle(translate("Change the announcement voice"))
+            .setMessage(translate(
                 "1. Go to Settings and search for Text to speech\n" +
                 "2. Choose a language you like\n" +
                 "3. For voices, go to the favorite engine and click the settings or gear tab on the side and choose Install voice data\n" +
                 "4. Choose the language and voice\n" +
                 "5. Reboot the phone & enjoy"
-            )
-            .setPositiveButton("Open Android Settings") { _, _ ->
+            ))
+            .setPositiveButton(translate("Open Android Settings")) { _, _ ->
                 openTextToSpeechSettings()
             }
-            .setNegativeButton("Close", null)
+            .setNegativeButton(translate("Close"), null)
             .show()
     }
 
@@ -1869,7 +1869,7 @@ class MainActivity : FragmentActivity() {
             } catch (_: ActivityNotFoundException) {
                 Toast.makeText(
                     this,
-                    "Open Android Settings, then search for Text-to-speech output.",
+                    translate("Open Android Settings, then search for Text-to-speech output."),
                     Toast.LENGTH_LONG
                 ).show()
             }
