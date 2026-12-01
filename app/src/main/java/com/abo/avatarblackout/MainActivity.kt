@@ -2365,12 +2365,10 @@ class MainActivity : FragmentActivity() {
         val location = currentLocation() ?: return
         val oldLat = Prefs.latitude(this).toDoubleOrNull()
         val oldLon = Prefs.longitude(this).toDoubleOrNull()
-        val moved = if (oldLat == null || oldLon == null) true else {
-            val distance = FloatArray(1)
-            Location.distanceBetween(oldLat, oldLon, location.first, location.second, distance)
-            distance[0] >= 20_000f
-        }
-        if (moved && PrayerTimeMath.shouldRefreshAfterTravel(distanceForTravel(oldLat, oldLon, location.first, location.second))) {
+        val distance = if (oldLat == null || oldLon == null) null else
+            distanceForTravel(oldLat, oldLon, location.first, location.second)
+        val moved = distance == null || PrayerTimeMath.shouldRefreshAfterTravel(distance)
+        if (moved) {
             Prefs.setCoordinates(this, location.first.toString(), location.second.toString())
             fetchMonthlyPrayerTimesFor(location.first, location.second)
             fetchPrayerTimesFor(location.first, location.second, force = true)
