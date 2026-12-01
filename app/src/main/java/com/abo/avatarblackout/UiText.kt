@@ -62,6 +62,10 @@ object UiText {
         "Peep every N counts (0 disables)" to "تنبيه كل عدد محدد (0 لإيقافه)",
         "Save Sibha reminder" to "حفظ تذكير التسبيح", "Sibha reminder saved" to "تم حفظ تذكير التسبيح",
         "Prayer time calculation and announcement settings." to "إعدادات حساب مواقيت الصلاة والإعلان عنها.",
+        "Temporary reveal" to "إظهار مؤقت",
+        "Press and hold to temporarily reveal saved hidden areas. Release to restore protection. It automatically restores after 12 seconds." to "اضغط مطولًا لإظهار المناطق المخفية مؤقتًا. ارفع إصبعك لاستعادة الحماية. تُستعاد تلقائيًا بعد ١٢ ثانية.",
+        "Hold to reveal hidden areas" to "اضغط مطولًا لإظهار المناطق المخفية",
+
         "Next prayer" to "الصلاة القادمة",
         "Prayer times unavailable" to "مواقيت الصلاة غير متاحة",
         "Refresh your location to calculate prayer times." to "حدّث موقعك لحساب مواقيت الصلاة.",
