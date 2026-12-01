@@ -155,6 +155,7 @@ object Prefs {
             profile.packageName == packageName.trim() ||
                 (profile.id == "whatsapp" && packageName.startsWith("com.whatsapp")) ||
                 (profile.id == "telegram" && packageName.startsWith("org.telegram")) ||
+                (profile.id == "instagram" && packageName.startsWith("com.instagram")) ||
                 (profile.id == "instagram" && packageName.startsWith("com.instagram"))
         }
         if (existing.isNotEmpty()) {
@@ -194,14 +195,16 @@ object Prefs {
         profiles(c).any { profile ->
             profile.packageName == packageName ||
                 (profile.id == "whatsapp" && packageName.startsWith("com.whatsapp")) ||
-                (profile.id == "telegram" && packageName.startsWith("org.telegram"))
+                (profile.id == "telegram" && packageName.startsWith("org.telegram")) ||
+                (profile.id == "instagram" && packageName.startsWith("com.instagram"))
         }
 
     fun profileForPackage(c: Context, packageName: String): Profile {
         return profiles(c).lastOrNull { profile ->
             profile.packageName == packageName ||
                 (profile.id == "whatsapp" && packageName.startsWith("com.whatsapp")) ||
-                (profile.id == "telegram" && packageName.startsWith("org.telegram"))
+                (profile.id == "telegram" && packageName.startsWith("org.telegram")) ||
+                (profile.id == "instagram" && packageName.startsWith("com.instagram"))
         }
             ?: Profile("package-${packageName.replace('.', '-')}", packageName, packageName)
     }
