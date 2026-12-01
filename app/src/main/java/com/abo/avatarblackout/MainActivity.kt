@@ -274,6 +274,7 @@ class MainActivity : FragmentActivity() {
     override fun onPause() {
         if (::mainScrollView.isInitialized) savedScrollY = mainScrollView.scrollY
         super.onPause()
+        AvatarService.instance?.endTemporaryReveal()
         unregisterSensors()
     }
 
@@ -962,6 +963,28 @@ class MainActivity : FragmentActivity() {
             val access = actionButton("Open Accessibility settings")
             access.setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
             section.addView(access)
+        })
+
+        content.addView(card("Temporary reveal") {
+            addText(it, "Press and hold to temporarily reveal saved hidden areas. Release to restore protection. It automatically restores after 12 seconds.")
+            val reveal = actionButton("Hold to reveal hidden areas")
+            reveal.setOnTouchListener { _, event ->
+                val service = AvatarService.instance
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        if (!Prefs.isEnabled(this) || service == null) {
+                            Toast.makeText(this, translate("Enable the swizy accessibility service first"), Toast.LENGTH_LONG).show()
+                        } else service.beginTemporaryReveal()
+                        true
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        service?.endTemporaryReveal()
+                        true
+                    }
+                    else -> true
+                }
+            }
+            it.addView(reveal)
         })
 
         content.addView(card("Hide an area manually") {

@@ -75,6 +75,8 @@ class AvatarService : AccessibilityService() {
     private var control: ControlView? = null
     private var closeTarget: CloseTargetView? = null
     private var manualSessionActive = false
+    private var temporaryRevealActive = false
+    private val temporaryRevealTimeout = Runnable { endTemporaryReveal() }
     private var selectionStart: Pair<Float, Float>? = null
     private var movingAreaIndex = -1
     private var movingAreaStart: Pair<Float, Float>? = null
@@ -141,6 +143,8 @@ class AvatarService : AccessibilityService() {
         instance = null
         handler.removeCallbacks(tick)
         handler.removeCallbacks(scan)
+        handler.removeCallbacks(temporaryRevealTimeout)
+        temporaryRevealActive = false
         overlay?.let { try { wm.removeView(it) } catch (_: Exception) {} }
         overlay = null
         control?.let { try { wm.removeView(it) } catch (_: Exception) {} }
@@ -291,6 +295,7 @@ class AvatarService : AccessibilityService() {
                 if (Prefs.performanceMode(this)) 2000 else 1000
             )
         } else {
+            endTemporaryReveal()
             manualSessionActive = false
             cancelProfileCreation()
             overlay?.setItems(emptyList())
@@ -410,6 +415,25 @@ class AvatarService : AccessibilityService() {
         } finally {
             replayingMediaKey = false
         }
+    }
+
+    /** Temporarily removes all masks while the reveal control is held. */
+    fun beginTemporaryReveal() {
+        if (!Prefs.isEnabled(this)) return
+        temporaryRevealActive = true
+        handler.removeCallbacks(temporaryRevealTimeout)
+        handler.postDelayed(temporaryRevealTimeout, 12_000L)
+        lastRenderKey = "temporary-reveal"
+        overlay?.setItems(emptyList())
+    }
+
+    /** Restores protection on release, interruption, or the safety timeout. */
+    fun endTemporaryReveal() {
+        if (!temporaryRevealActive) return
+        temporaryRevealActive = false
+        handler.removeCallbacks(temporaryRevealTimeout)
+        lastRenderKey = null
+        if (Prefs.isEnabled(this)) doScan() else overlay?.setItems(emptyList())
     }
 
     fun summonManualHideControl() {
@@ -963,6 +987,11 @@ class AvatarService : AccessibilityService() {
                 manualSessionActive = false
                 removeControl()
                 if (profileCreationId != null) cancelProfileCreation()
+                return
+            }
+            if (temporaryRevealActive) {
+                lastRenderKey = "temporary-reveal"
+                overlay?.setItems(emptyList())
                 return
             }
             ensureOverlay()
