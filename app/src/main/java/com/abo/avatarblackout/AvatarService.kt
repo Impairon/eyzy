@@ -864,6 +864,7 @@ class AvatarService : AccessibilityService() {
         if (getSharedPreferences("avb", Context.MODE_PRIVATE).getString("app_language", "ar") != "ar") return value
         return when (value) {
             "Add hidden area" -> "إضافة منطقة إخفاء"
+            "Temporary reveal" -> "إظهار مؤقت"
             "Add profile" -> "إضافة ملف"
             "Open the app you want to configure first" -> "افتح التطبيق الذي تريد ضبطه أولًا"
             "Return to the app being configured before saving" -> "عُد إلى التطبيق الذي تعدّل ملفه قبل الحفظ"
@@ -1720,6 +1721,7 @@ class AvatarService : AccessibilityService() {
 
                 val hasProfile = Prefs.hasProfileForPackage(this@AvatarService, activePackage)
                 val rows = buildList {
+                    add("Temporary reveal")
                     if (profileCreationId != null) {
                         add("Save profile")
                         add("Cancel profile")
@@ -1782,6 +1784,7 @@ class AvatarService : AccessibilityService() {
 
         override fun onTouchEvent(event: MotionEvent): Boolean {
             if (event.actionMasked == MotionEvent.ACTION_OUTSIDE && menu) {
+                if (temporaryRevealActive) endTemporaryReveal()
                 pressedMenuIndex = -1
                 collapseMenu()
                 wake()
@@ -1792,6 +1795,9 @@ class AvatarService : AccessibilityService() {
                     if (menu && event.x < width - dp(58)) {
                         pressedMenuIndex = ((event.y - dp(58)) / dp(44)).toInt() + 1
                         if (event.y < dp(58)) pressedMenuIndex = 0
+                        if (event.y in dp(58).toFloat()..dp(102).toFloat()) {
+                            beginTemporaryReveal()
+                        }
                         invalidate()
                     }
                     wake()
@@ -1853,7 +1859,7 @@ class AvatarService : AccessibilityService() {
                         menuOriginX = lp.x
                         menuOriginY = lp.y
                         lp.width = dp(250)
-                        lp.height = dp(58 + (if (profileCreationId != null) 8 else 7) * 44)
+                        lp.height = dp(58 + (if (profileCreationId != null) 9 else 8) * 44)
                         lp.x = (lp.x - dp(192)).coerceAtLeast(0)
                         lp.y = (menuOriginY - (lp.height - dp(58)) / 2).coerceIn(
                             0, (resources.displayMetrics.heightPixels - lp.height).coerceAtLeast(0)
@@ -1866,6 +1872,13 @@ class AvatarService : AccessibilityService() {
                         requestFocus()
                         invalidate()
                     } else {
+                        if (temporaryRevealActive) {
+                            endTemporaryReveal()
+                            pressedMenuIndex = -1
+                            collapseMenu()
+                            wake()
+                            return true
+                        }
                         if (event.x >= width - dp(58)) {
                             collapseMenu()
                             wake()
@@ -1875,16 +1888,17 @@ class AvatarService : AccessibilityService() {
                         pressedMenuIndex = -1
                         when {
                             y < dp(58) -> beginManualHideSelection()
-                            y < dp(102) -> {
+                            y < dp(102) -> Unit
+                            y < dp(146) -> {
                                 if (profileCreationId != null) saveProfileCreation()
                                 else beginProfileCreation()
                             }
-                            profileCreationId != null && y < dp(146) -> cancelProfileCreation().also { doScan() }
-                            y < dp(if (profileCreationId != null) 190 else 146) -> removeLastManualArea()
-                            y < dp(if (profileCreationId != null) 234 else 190) -> removeAllManualAreas()
-                            y < dp(if (profileCreationId != null) 278 else 234) -> toggleManualAreas()
-                            y < dp(if (profileCreationId != null) 322 else 278) -> beginManualAreaMove()
-                            y < dp(if (profileCreationId != null) 366 else 322) -> beginManualAreaResize()
+                            profileCreationId != null && y < dp(190) -> cancelProfileCreation().also { doScan() }
+                            y < dp(if (profileCreationId != null) 234 else 190) -> removeLastManualArea()
+                            y < dp(if (profileCreationId != null) 278 else 234) -> removeAllManualAreas()
+                            y < dp(if (profileCreationId != null) 322 else 278) -> toggleManualAreas()
+                            y < dp(if (profileCreationId != null) 366 else 322) -> beginManualAreaMove()
+                            y < dp(if (profileCreationId != null) 410 else 366) -> beginManualAreaResize()
                             else -> closeManualSession()
                         }
                         if (control === this && manualSessionActive) {
@@ -1896,6 +1910,7 @@ class AvatarService : AccessibilityService() {
                     return true
                 }
                 MotionEvent.ACTION_CANCEL -> {
+                    if (temporaryRevealActive) endTemporaryReveal()
                     pressedMenuIndex = -1
                     if (dragging) hideCloseTarget()
                     dragging = false

@@ -975,30 +975,8 @@ class MainActivity : FragmentActivity() {
             section.addView(access)
         })
 
-        content.addView(card("Temporary reveal") {
-            addText(it, "Press and hold to temporarily reveal saved hidden areas. Release to restore protection. It automatically restores after 12 seconds.")
-            val reveal = actionButton("Hold to reveal hidden areas")
-            reveal.setOnTouchListener { _, event ->
-                val service = AvatarService.instance
-                when (event.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> {
-                        if (!Prefs.isEnabled(this) || service == null) {
-                            Toast.makeText(this, translate("Enable the swizy accessibility service first"), Toast.LENGTH_LONG).show()
-                        } else service.beginTemporaryReveal()
-                        true
-                    }
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                        service?.endTemporaryReveal()
-                        true
-                    }
-                    else -> true
-                }
-            }
-            it.addView(reveal)
-        })
-
         content.addView(card("Hide an area manually") {
-            addText(it, "Choose any part of WhatsApp or another supported app and keep it completely black. The small side control can hide or restore it, choose a new area, or remove it.")
+            addText(it, "Choose any part of WhatsApp or another supported app and keep it completely black. The paw menu can hide or restore it, choose a new area, remove it, or temporarily reveal all hidden areas while you hold the reveal row.")
             val manual = actionButton("Summon the paw")
             manual.setOnClickListener {
                 val service = AvatarService.instance
