@@ -1132,8 +1132,10 @@ class AvatarService : AccessibilityService() {
             }
         }
         // Telegram draws avatars itself and exposes no avatar nodes, so we work from its list rows
+        val listClass = n.className?.toString().orEmpty()
+        // Telegram's own RecyclerListView is not an Android RecyclerView.
         val telegramList = n.packageName?.toString() in TELEGRAM &&
-            n.className?.contains("RecyclerView") == true
+            (listClass.contains("RecyclerView") || listClass.contains("RecyclerListView"))
         val listBounds = if (telegramList) bounds else null
         if (listBounds != null) {
             val cur = sc.listRect
@@ -1211,9 +1213,23 @@ class AvatarService : AccessibilityService() {
         }
     }
 
+    /** Contact rows expose a name and a secondary status/metadata label; section shortcuts do not. */
+    private fun hasContactRowContent(node: AccessibilityNodeInfo, depth: Int): Boolean {
+        if (depth > 8 || !node.isVisibleToUser) return false
+        var labels = if (!node.text.isNullOrBlank()) 1 else 0
+        if (labels >= 2) return true
+        for (i in 0 until node.childCount) {
+            val child = node.getChild(i) ?: continue
+            if (hasContactRowContent(child, depth + 1)) return true
+            if (!child.text.isNullOrBlank()) labels++
+            if (labels >= 2) return true
+        }
+        return false
+    }
+
     /** Telegram chat-list row (full width, ~72dp tall): the avatar is a 54dp circle at the left. */
     private fun telegramRow(c: AccessibilityNodeInfo, list: Rect, out: MutableList<Item>) {
-        if (!c.isVisibleToUser || c.className?.contains("ViewGroup") != true) return
+        if (!c.isVisibleToUser || c.childCount == 0 || !hasContactRowContent(c, 0)) return
         val r = Rect(); c.getBoundsInScreen(r)
         val dp = resources.displayMetrics.density
         if (r.width() < resources.displayMetrics.widthPixels * 0.9f) return
