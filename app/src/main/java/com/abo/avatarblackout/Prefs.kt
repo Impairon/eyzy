@@ -263,14 +263,18 @@ object Prefs {
         return next
     }
 
-    fun canUndoSibha(c: Context): Boolean =
-        store(c).getBoolean(KEY_SIBHA_UNDO_AVAILABLE, false)
+    fun canUndoSibha(c: Context): Boolean {
+        val preferences = store(c)
+        val current = preferences.getInt(KEY_SIBHA_COUNT, 0)
+        // Existing installs already have a persisted count but predate the undo flag.
+        return preferences.getBoolean(KEY_SIBHA_UNDO_AVAILABLE, current > 0) && current > 0
+    }
 
     /** Undo is intentionally single-level: the same count cannot be undone twice. */
     fun undoSibhaCount(c: Context): Boolean {
         val preferences = store(c)
-        if (!preferences.getBoolean(KEY_SIBHA_UNDO_AVAILABLE, false)) return false
         val current = preferences.getInt(KEY_SIBHA_COUNT, 0)
+        if (!preferences.getBoolean(KEY_SIBHA_UNDO_AVAILABLE, current > 0)) return false
         if (current <= 0) {
             preferences.edit().putBoolean(KEY_SIBHA_UNDO_AVAILABLE, false).apply()
             return false
