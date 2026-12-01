@@ -1658,7 +1658,8 @@ class MainActivity : FragmentActivity() {
         content.addView(collapsibleSection("Prayers", defaultOpen = false) { section ->
             addText(section, "Prayer time calculation and announcement settings.")
             addText(section, "Prayer calculation method")
-            addText(section, "Methods use different solar-angle conventions, so Fajr and Isha can differ by several minutes. Egypt's General Authority is a suitable starting point for Egypt.")
+            addText(section, "Egyptian General Authority: Egypt-focused timings. Muslim World League: widely used internationally. Umm Al-Qura: Saudi convention. Karachi: commonly used in South Asia. ISNA: commonly used in North America. They differ mainly in the solar angles used for Fajr and Isha; follow your local mosque if it uses a specific method.")
+            addText(section, "Choose the method used by your local community when known. Egypt's General Authority is a sensible default in Egypt.")
             val method = styledSpinner()
             val methodNames = arrayOf(
                 "Egyptian General Authority",
