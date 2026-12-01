@@ -1,37 +1,35 @@
 package com.abo.avatarblackout
 
-import java.text.SimpleDateFormat
 import java.util.Calendar
-import java.util.Locale
 
 /** Pure countdown calculation using raw 24-hour timetable values. */
 internal object PrayerTimeMath {
     private val order = listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha")
 
-    fun nextPrayer(nowMillis: Long, times: Map<String, String>): Pair<String, Long>? {
-        val parser = SimpleDateFormat("HH:mm", Locale.US).apply { isLenient = false }
-        for (name in order) {
-            val raw = times[name] ?: continue
-            val parsed = runCatching { parser.parse(raw) }.getOrNull() ?: continue
-            val candidate = Calendar.getInstance().apply {
-                timeInMillis = nowMillis
-                set(Calendar.HOUR_OF_DAY, parsed.hours)
-                set(Calendar.MINUTE, parsed.minutes)
-                set(Calendar.SECOND, 0)
-                set(Calendar.MILLISECOND, 0)
-            }.timeInMillis
-            if (candidate > nowMillis) return name to candidate
-        }
-        val fajrRaw = times["Fajr"] ?: return null
-        val fajr = runCatching { parser.parse(fajrRaw) }.getOrNull() ?: return null
-        val tomorrow = Calendar.getInstance().apply {
-            timeInMillis = nowMillis
-            add(Calendar.DAY_OF_YEAR, 1)
-            set(Calendar.HOUR_OF_DAY, fajr.hours)
-            set(Calendar.MINUTE, fajr.minutes)
+    private fun timeOnDate(baseMillis: Long, raw: String, addDay: Boolean = false): Long? {
+        val parts = raw.split(":")
+        if (parts.size != 2) return null
+        val hour = parts[0].toIntOrNull() ?: return null
+        val minute = parts[1].toIntOrNull() ?: return null
+        if (hour !in 0..23 || minute !in 0..59) return null
+        return Calendar.getInstance().apply {
+            timeInMillis = baseMillis
+            if (addDay) add(Calendar.DAY_OF_YEAR, 1)
+            set(Calendar.HOUR_OF_DAY, hour)
+            set(Calendar.MINUTE, minute)
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
         }.timeInMillis
+    }
+
+    fun nextPrayer(nowMillis: Long, times: Map<String, String>): Pair<String, Long>? {
+        for (name in order) {
+            val raw = times[name] ?: continue
+            val candidate = timeOnDate(nowMillis, raw) ?: continue
+            if (candidate > nowMillis) return name to candidate
+        }
+        val fajr = times["Fajr"] ?: return null
+        val tomorrow = timeOnDate(nowMillis, fajr, addDay = true) ?: return null
         return "Fajr" to tomorrow
     }
 }
