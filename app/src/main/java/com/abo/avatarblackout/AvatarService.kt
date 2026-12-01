@@ -115,6 +115,7 @@ class AvatarService : AccessibilityService() {
     private var speakingTime = false
     private val handler = Handler(Looper.getMainLooper())
     private var lastRenderKey: String? = null
+    private var lastScanAt = 0L
     // Pre-sized high-resolution variant avoids decoding the full master artwork for the ball.
     private val controlIcon by lazy {
         BitmapFactory.decodeResource(resources, R.drawable.swizy_logo_small)
@@ -124,9 +125,11 @@ class AvatarService : AccessibilityService() {
     private val tick = object : Runnable {
         override fun run() {
             if (Prefs.isEnabled(this@AvatarService)) {
-                doScan()
-                // Accessibility events are the fast path; this slower tick is recovery only.
-                handler.postDelayed(this, if (Prefs.performanceMode(this@AvatarService)) 2000 else 1000)
+                val interval = if (Prefs.performanceMode(this@AvatarService)) 2000L else 1000L
+                // Accessibility events are the fast path. Do not repeat a full tree traversal
+                // when an event-driven scan has already run during this recovery interval.
+                if (SystemClock.elapsedRealtime() - lastScanAt >= interval) doScan()
+                handler.postDelayed(this, interval)
             }
         }
     }
@@ -270,8 +273,11 @@ class AvatarService : AccessibilityService() {
         val delay = when (e?.eventType) {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
             AccessibilityEvent.TYPE_WINDOWS_CHANGED -> 0L
-            AccessibilityEvent.TYPE_VIEW_SCROLLED -> 65L
-            else -> 100L
+            AccessibilityEvent.TYPE_VIEW_SCROLLED ->
+                if (Prefs.performanceMode(this)) 130L else 65L
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED ->
+                if (Prefs.performanceMode(this)) 240L else 110L
+            else -> return
         }
         scheduleScan(delay)
     }
@@ -979,6 +985,7 @@ class AvatarService : AccessibilityService() {
     }
 
     private fun doScan() {
+        lastScanAt = SystemClock.elapsedRealtime()
         try {
             // The Quick Settings master switch is authoritative. Lifecycle callbacks and delayed
             // scans must never resurrect profile boxes or the floating paw while it is off.
