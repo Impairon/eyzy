@@ -89,6 +89,7 @@ object UiText {
         "How to change voice" to "طريقة تغيير الصوت", "Say the time now" to "انطق الوقت الآن",
         "Profiles & backup" to "الملفات الشخصية والنسخ الاحتياطي",
         "Manual boxes are saved separately for each app profile and screen orientation." to "يتم حفظ مناطق الإخفاء لكل تطبيق واتجاه شاشة بشكل منفصل.",
+        "Choose any part of WhatsApp or another supported app and keep it completely black. The paw menu can hide or restore it, choose a new area, remove it, or temporarily reveal all hidden areas while you hold the reveal row." to "اختر أي جزء من واتساب أو أي تطبيق مدعوم لإخفائه بالكامل. تتيح قائمة أداة التحكم إخفاء المنطقة أو إظهارها أو إضافة منطقة أو حذفها، كما يمكنك الضغط مطولًا على خيار الإظهار المؤقت لكشف جميع المناطق المخفية حتى ترفع إصبعك.",
         "Remove" to "إزالة", "Remove profile?" to "إزالة الملف الشخصي؟", "Cancel" to "إلغاء",
         "Export layouts" to "تصدير الإعدادات", "Import layouts" to "استيراد الإعدادات", "Release" to "الإصدار",
         "Today's prayer times" to "مواقيت الصلاة اليوم", "No current schedule cached" to "لا توجد مواقيت محفوظة لليوم",
