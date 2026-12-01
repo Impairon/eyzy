@@ -1923,7 +1923,6 @@ class AvatarService : AccessibilityService() {
                 }
                 MotionEvent.ACTION_MOVE -> {
                     if (!menu) {
-                        val lp = layoutParams as WindowManager.LayoutParams
                         val totalDx = event.rawX - touchStartX
                         val totalDy = event.rawY - touchStartY
                         if (kotlin.math.hypot(totalDx.toDouble(), totalDy.toDouble()) > dp(4)) {
