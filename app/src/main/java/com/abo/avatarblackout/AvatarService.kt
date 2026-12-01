@@ -1668,7 +1668,41 @@ class AvatarService : AccessibilityService() {
         private var touchStartY = 0f
         private var controlStartX = 0
         private var controlStartY = 0
+        private var pendingDragX = 0
+        private var pendingDragY = 0
+        private var dragFrameScheduled = false
+        private val dragFrame = Runnable {
+            dragFrameScheduled = false
+            if (!dragging || menu || !isAttachedToWindow) return@Runnable
+            val lp = layoutParams as? WindowManager.LayoutParams ?: return@Runnable
+            lp.x = pendingDragX
+            lp.y = pendingDragY
+            runCatching { wm.updateViewLayout(this, lp) }
+                .onFailure { Log.w(TAG, "Could not update floating control position", it) }
+        }
         private val fade = Runnable { dock() }
+
+        /** Coalesce touch events to one WindowManager update per display frame. */
+        private fun queueDragPosition(x: Int, y: Int) {
+            pendingDragX = x
+            pendingDragY = y
+            if (!dragFrameScheduled) {
+                dragFrameScheduled = true
+                postOnAnimation(dragFrame)
+            }
+        }
+
+        /** Apply the last finger position before ending or cancelling a drag. */
+        private fun flushDragPosition() {
+            removeCallbacks(dragFrame)
+            dragFrameScheduled = false
+            if (!dragging || menu || !isAttachedToWindow) return
+            val lp = layoutParams as? WindowManager.LayoutParams ?: return
+            lp.x = pendingDragX
+            lp.y = pendingDragY
+            runCatching { wm.updateViewLayout(this, lp) }
+                .onFailure { Log.w(TAG, "Could not finish floating control drag", it) }
+        }
 
         init {
             alpha = idleAlpha()
@@ -1880,6 +1914,10 @@ class AvatarService : AccessibilityService() {
                     val start = layoutParams as WindowManager.LayoutParams
                     controlStartX = start.x
                     controlStartY = start.y
+                    removeCallbacks(dragFrame)
+                    dragFrameScheduled = false
+                    pendingDragX = start.x
+                    pendingDragY = start.y
                     dragging = false
                     return true
                 }
@@ -1892,19 +1930,27 @@ class AvatarService : AccessibilityService() {
                             if (!dragging) showCloseTarget()
                             dragging = true
                         }
-                        lp.x = (controlStartX + totalDx).toInt().coerceIn(
-                            0, (resources.displayMetrics.widthPixels - width).coerceAtLeast(0)
-                        )
-                        lp.y = (controlStartY + totalDy).toInt().coerceIn(
-                            0, (resources.displayMetrics.heightPixels - height).coerceAtLeast(0)
-                        )
-                        // Keep the drag path lightweight: persist only once on release.
-                        wm.updateViewLayout(this, lp)
+                        if (dragging) {
+                            val targetX = (controlStartX + totalDx).toInt().coerceIn(
+                                0, (resources.displayMetrics.widthPixels - width).coerceAtLeast(0)
+                            )
+                            val targetY = (controlStartY + totalDy).toInt().coerceIn(
+                                0, (resources.displayMetrics.heightPixels - height).coerceAtLeast(0)
+                            )
+                            queueDragPosition(targetX, targetY)
+                        }
                     }
                     return true
                 }
                 MotionEvent.ACTION_UP -> {
                     if (dragging && !menu) {
+                        pendingDragX = (controlStartX + event.rawX - touchStartX).toInt().coerceIn(
+                            0, (resources.displayMetrics.widthPixels - width).coerceAtLeast(0)
+                        )
+                        pendingDragY = (controlStartY + event.rawY - touchStartY).toInt().coerceIn(
+                            0, (resources.displayMetrics.heightPixels - height).coerceAtLeast(0)
+                        )
+                        flushDragPosition()
                         val lp = layoutParams as WindowManager.LayoutParams
                         dragging = false
                         hideCloseTarget()
@@ -1981,7 +2027,10 @@ class AvatarService : AccessibilityService() {
                 MotionEvent.ACTION_CANCEL -> {
                     if (temporaryRevealActive) endTemporaryReveal()
                     pressedMenuIndex = -1
-                    if (dragging) hideCloseTarget()
+                    if (dragging) {
+                        flushDragPosition()
+                        hideCloseTarget()
+                    }
                     dragging = false
                     invalidate()
                     if (control === this) postDelayed(fade, 900)
