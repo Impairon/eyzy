@@ -142,6 +142,7 @@ object Prefs {
         val defaults = listOf(
             Profile("whatsapp", "WhatsApp", "com.whatsapp"),
             Profile("telegram", "Telegram", "org.telegram.messenger"),
+            Profile("instagram", "Instagram", "com.instagram.android"),
             Profile("web", "Web apps", "com.linkedin.android")
         )
         saveProfiles(c, defaults)
@@ -153,7 +154,8 @@ object Prefs {
         val existing = profiles(c).filter { profile ->
             profile.packageName == packageName.trim() ||
                 (profile.id == "whatsapp" && packageName.startsWith("com.whatsapp")) ||
-                (profile.id == "telegram" && packageName.startsWith("org.telegram"))
+                (profile.id == "telegram" && packageName.startsWith("org.telegram")) ||
+                (profile.id == "instagram" && packageName.startsWith("com.instagram"))
         }
         if (existing.isNotEmpty()) {
             val selected = existing.last()
