@@ -928,7 +928,7 @@ class MainActivity : FragmentActivity() {
     private fun showLowery() {
         pageTitle.text = translate("Lowery")
         content.removeAllViews()
-        if (Prefs.prayerTimes(this).isNotBlank()) content.addView(nextPrayerCountdownCard(0))
+        if (Prefs.prayerDate(this) == todayKey() && Prefs.prayerTimes(this).isNotBlank()) content.addView(nextPrayerCountdownCard(0))
 
         // A compact mascot-led introduction keeps the page recognizable without crowding it.
         content.addView(card(translate("Lowery") + " ✨") { section ->
@@ -1897,7 +1897,7 @@ class MainActivity : FragmentActivity() {
         val remaining = TextView(this).apply { textSize = 13f; gravity = Gravity.CENTER; setTextColor(secondary) }
         it.addView(nextName)
         it.addView(remaining)
-        val rawTimes = parsePrayerTimesRaw(Prefs.prayerTimes(this))
+        val rawTimes = if (Prefs.prayerDate(this) == todayKey()) parsePrayerTimesRaw(Prefs.prayerTimes(this)) else emptyMap()
         val tick = object : Runnable {
             override fun run() {
                 if (currentPage != activePage || isFinishing || isDestroyed) return
