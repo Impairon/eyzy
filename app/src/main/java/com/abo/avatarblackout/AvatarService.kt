@@ -134,6 +134,7 @@ class AvatarService : AccessibilityService() {
         wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         addOverlay()
         refresh()
+        if (Prefs.headsetTime(this)) initializeTimeSpeaker()
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
@@ -189,30 +190,31 @@ class AvatarService : AccessibilityService() {
         if (replayingMediaKey || !Prefs.headsetTime(this)) return false
         if (!isHeadsetKey(event.keyCode)) return false
         Log.d(TAG, "headset key ${KeyEvent.keyCodeToString(event.keyCode)} action=${event.action} " +
-            "repeat=${event.repeatCount} device=${event.deviceId}")
-        // while a call is ringing or running the button must keep answering / ending it
+            "repeat=${event.repeatCount} device=${event.deviceId} downTime=${event.downTime}")
+        // Do not steal the headset button while Android is handling a call.
         val audio = getSystemService(AudioManager::class.java)
         if (audio != null && audio.mode != AudioManager.MODE_NORMAL) return false
 
         when (event.action) {
             KeyEvent.ACTION_DOWN -> {
-                // repeatCount 0 = a fresh press (this also recovers if an earlier release was lost)
-                if (event.repeatCount == 0) {
+                // Some Bluetooth remotes deliver a repeated DOWN as the first event seen by an
+                // accessibility service. Treat the first DOWN we observe as the start of a press.
+                if (!headsetKeyDown) {
                     headsetKeyDown = true
                     headsetLongPressTriggered = false
                     handler.removeCallbacks(headsetLongPress)
-                    handler.postDelayed(headsetLongPress, 600L)
+                    handler.postDelayed(headsetLongPress, 700L)
                 }
-                // swallowing the press is what stops the system launching the assistant
+                // Consume repeats too, otherwise Android may launch its voice assistant.
                 return true
             }
             KeyEvent.ACTION_UP -> {
                 handler.removeCallbacks(headsetLongPress)
                 val wasLongPress = headsetLongPressTriggered
+                val hadMatchingDown = headsetKeyDown
                 headsetKeyDown = false
                 headsetLongPressTriggered = false
-                // short press: give it back to the media system so play/pause/next/previous still work
-                if (!wasLongPress) dispatchMediaKey(event.keyCode)
+                if (hadMatchingDown && !wasLongPress) dispatchMediaKey(event.keyCode)
                 return true
             }
             else -> return true
@@ -232,8 +234,10 @@ class AvatarService : AccessibilityService() {
         cachedKeyboardTop = null
         invalidateProfileCache()
         ensureOverlay()
-        if (manualSessionActive) {
+        if (Prefs.isEnabled(this) && manualSessionActive) {
             addControl()
+        } else {
+            removeControl()
         }
         doScan()
     }
@@ -287,9 +291,12 @@ class AvatarService : AccessibilityService() {
                 if (Prefs.performanceMode(this)) 2000 else 1000
             )
         } else {
+            manualSessionActive = false
+            cancelProfileCreation()
             overlay?.setItems(emptyList())
             removeControl()
         }
+        if (Prefs.headsetTime(this)) initializeTimeSpeaker()
     }
 
     /** Repaint settings changes without restarting detection or traversing accessibility nodes. */
@@ -302,7 +309,7 @@ class AvatarService : AccessibilityService() {
     /** Says the time out loud. Also used by the "Say the time now" button in Settings. */
     fun announceCurrentTime() {
         if (speakingTime) return
-        val locale = configuredTtsLocale ?: Locale.US
+        val locale = configuredTtsLocale ?: Locale.getDefault()
         val pattern = if (DateFormat.is24HourFormat(this)) "H:mm" else "h:mm a"
         val time = SimpleDateFormat(pattern, locale).format(Date())
         val text = if (locale.language == "en") "The time is $time" else time
@@ -311,24 +318,19 @@ class AvatarService : AccessibilityService() {
         if (resumeAfterTime) dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PAUSE)
         speakingTime = true
         handler.removeCallbacks(speechTimeout)
-        handler.postDelayed(speechTimeout, 12_000L) // never stay "speaking" (and never leave the music paused) forever
+        handler.postDelayed(speechTimeout, 15_000L)
         speakTimeText(text)
     }
 
-    /** The speech engine is started on first use and only once it reports ready is anything spoken. */
-    private fun speakTimeText(text: String) {
-        val engine = timeSpeaker
-        if (engine != null && timeSpeakerReady) {
-            engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "swizy-time")
-            return
-        }
-        pendingTimeText = text
-        if (engine != null) return // still starting; it speaks as soon as it is ready
+    /** Prepare Android TTS before the first headset press instead of paying its cold-start cost. */
+    private fun initializeTimeSpeaker() {
+        if (timeSpeaker != null) return
         timeSpeaker = TextToSpeech(applicationContext) { status ->
             val tts = timeSpeaker
             if (status != TextToSpeech.SUCCESS || tts == null) {
                 Log.w(TAG, "text-to-speech failed to start: $status")
                 timeSpeaker = null
+                timeSpeakerReady = false
                 pendingTimeText = null
                 finishTimeAnnouncement()
                 return@TextToSpeech
@@ -347,10 +349,28 @@ class AvatarService : AccessibilityService() {
                 override fun onDone(utteranceId: String?) { handler.post { finishTimeAnnouncement() } }
             })
             timeSpeakerReady = true
-            pendingTimeText?.let {
+            pendingTimeText?.let { pending ->
                 pendingTimeText = null
-                tts.speak(it, TextToSpeech.QUEUE_FLUSH, null, "swizy-time")
+                val result = tts.speak(pending, TextToSpeech.QUEUE_FLUSH, null, "swizy-time")
+                if (result == TextToSpeech.ERROR) {
+                    Log.w(TAG, "Android rejected the time announcement")
+                    finishTimeAnnouncement()
+                }
             }
+        }
+    }
+
+    private fun speakTimeText(text: String) {
+        val engine = timeSpeaker
+        if (engine == null || !timeSpeakerReady) {
+            pendingTimeText = text
+            initializeTimeSpeaker()
+            return
+        }
+        val result = engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "swizy-time")
+        if (result == TextToSpeech.ERROR) {
+            Log.w(TAG, "Android rejected the time announcement")
+            finishTimeAnnouncement()
         }
     }
 
@@ -397,6 +417,16 @@ class AvatarService : AccessibilityService() {
         doScan()
         manualSessionActive = true
         addControl()
+        doScan()
+    }
+
+    /** Ends a paw session started from Quick Settings or an earlier app session. */
+    fun dismissManualHideControl() {
+        manualSessionActive = false
+        selectionStart = null
+        overlay?.setSelectionMode(false)
+        setOverlayTouchable(false)
+        removeControl()
         doScan()
     }
 
@@ -925,6 +955,16 @@ class AvatarService : AccessibilityService() {
 
     private fun doScan() {
         try {
+            // The Quick Settings master switch is authoritative. Lifecycle callbacks and delayed
+            // scans must never resurrect profile boxes or the floating paw while it is off.
+            if (!Prefs.isEnabled(this)) {
+                lastRenderKey = "empty"
+                overlay?.setItems(emptyList())
+                manualSessionActive = false
+                removeControl()
+                if (profileCreationId != null) cancelProfileCreation()
+                return
+            }
             ensureOverlay()
             // Prefer the actual top window. Use a recent event package only during the brief
             // transition where Android has not exposed a root yet.

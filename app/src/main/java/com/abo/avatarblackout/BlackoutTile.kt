@@ -29,6 +29,9 @@ class BlackoutTile : TileService() {
 
         val shouldEnable = !Prefs.isEnabled(this)
         Prefs.set(this, shouldEnable)
+        if (!shouldEnable || Prefs.tileAction(this) != Prefs.TileAction.START_APP_AND_PAW) {
+            service.dismissManualHideControl()
+        }
         service.refresh()
 
         if (shouldEnable &&

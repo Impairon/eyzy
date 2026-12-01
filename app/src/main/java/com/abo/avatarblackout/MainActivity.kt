@@ -1598,7 +1598,11 @@ class MainActivity : FragmentActivity() {
                 override fun onItemSelected(
                     parent: AdapterView<*>?, view: View?, position: Int, id: Long
                 ) {
-                    Prefs.setTileAction(this@MainActivity, Prefs.TileAction.entries[position])
+                    val selected = Prefs.TileAction.entries[position]
+                    Prefs.setTileAction(this@MainActivity, selected)
+                    if (selected == Prefs.TileAction.START_APP) {
+                        AvatarService.instance?.dismissManualHideControl()
+                    }
                 }
             })
             section.addView(tileAction, LinearLayout.LayoutParams(-1, dp(52)))
