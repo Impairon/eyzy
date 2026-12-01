@@ -4,7 +4,11 @@ import java.util.Calendar
 
 /** Pure countdown calculation using raw 24-hour timetable values. */
 internal object PrayerTimeMath {
+    const val TRAVEL_REFRESH_DISTANCE_METERS = 20_000f
     private val order = listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha")
+
+    fun shouldRefreshAfterTravel(distanceMeters: Float): Boolean =
+        distanceMeters.isFinite() && distanceMeters >= TRAVEL_REFRESH_DISTANCE_METERS
 
     private fun timeOnDate(baseMillis: Long, raw: String, addDay: Boolean = false): Long? {
         val parts = raw.split(":")

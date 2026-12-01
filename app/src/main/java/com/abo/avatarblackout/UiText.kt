@@ -79,6 +79,8 @@ object UiText {
         "Standard (Shafi'i)" to "المعياري (الشافعي)",
         "Hanafi" to "الحنفي",
         "Travel mode (refresh when city changes)" to "وضع السفر (تحديث المواقيت عند تغيير المدينة)",
+        "Travel mode checks your location while the app is open and refreshes after a move of about 20 km. It does not track you in the background." to "يتحقق وضع السفر من موقعك أثناء فتح التطبيق ويحدّث المواقيت بعد الانتقال لمسافة تقارب ٢٠ كم. لا يتتبع موقعك في الخلفية.",
+        "Date" to "التاريخ",
 
         "Prayer calculation method" to "طريقة حساب مواقيت الصلاة",
         "Egyptian General Authority" to "الهيئة المصرية العامة للمساحة",

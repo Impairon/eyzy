@@ -12,6 +12,13 @@ class PrayerTimeMathTest {
         assertEquals(now + 2 * 60 * 60 * 1000 + 15 * 60 * 1000, result?.second)
     }
 
+    @Test fun travelRefreshRequiresARealCityScaleMove() {
+        assertEquals(false, PrayerTimeMath.shouldRefreshAfterTravel(19_999f))
+        assertEquals(true, PrayerTimeMath.shouldRefreshAfterTravel(20_000f))
+        assertEquals(false, PrayerTimeMath.shouldRefreshAfterTravel(Float.NaN))
+        assertEquals(false, PrayerTimeMath.shouldRefreshAfterTravel(Float.POSITIVE_INFINITY))
+    }
+
     @Test fun rollsOverToTomorrowFajrAfterIsha() {
         val now = Calendar.getInstance().apply { set(2026, Calendar.JANUARY, 2, 23, 0, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
         val result = PrayerTimeMath.nextPrayer(now, mapOf("Fajr" to "05:10", "Dhuhr" to "12:00"))

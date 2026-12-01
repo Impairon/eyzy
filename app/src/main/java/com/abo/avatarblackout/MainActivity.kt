@@ -83,6 +83,7 @@ class MainActivity : FragmentActivity() {
     private var monthlyPrayerRequestId = 0L
     private var prayerCountdownRunnable: Runnable? = null
     private var activeLocationListener: LocationListener? = null
+    private var travelLocationListener: LocationListener? = null
     private var unlockedThisSession = false
     private var lockPromptActive = false
     private var deviceCredentialLauncherActive = false
@@ -222,6 +223,7 @@ class MainActivity : FragmentActivity() {
             }
         }
         activeLocationListener = null
+        stopTravelLocationUpdates()
         if (instance === this) instance = null
         super.onDestroy()
     }
@@ -232,6 +234,10 @@ class MainActivity : FragmentActivity() {
             openPage(currentPage, preserveScroll = true, restoreScrollY = savedScrollY)
         } else {
             registerSensors()
+        }
+        if (Prefs.travelMode(this) && Prefs.useGps(this)) {
+            maybeRefreshForTravel()
+            startTravelLocationUpdates()
         }
         enforceAppLock()
     }
@@ -281,6 +287,7 @@ class MainActivity : FragmentActivity() {
         super.onPause()
         prayerCountdownRunnable?.let { Handler(Looper.getMainLooper()).removeCallbacks(it) }
         prayerCountdownRunnable = null
+        stopTravelLocationUpdates()
         AvatarService.instance?.endTemporaryReveal()
         unregisterSensors()
     }
@@ -1210,6 +1217,11 @@ class MainActivity : FragmentActivity() {
                 setPadding(dp(4), dp(2), dp(4), dp(6))
             }
             it.addView(diagnosticsText)
+            val calibrateButton = actionButton("Calibrate compass").apply {
+                visibility = View.GONE
+                setOnClickListener { showCompassCalibrationPrompt() }
+            }
+            it.addView(calibrateButton)
             fun updateCompassDiagnostics() {
                 val heading = if (compassInitialized) {
                     String.format(Locale.US, "%.1f°", compassAzimuth)
@@ -1247,11 +1259,20 @@ class MainActivity : FragmentActivity() {
             compass.statusListener = { message, reliable ->
                 headingText.text = translate(message)
                 headingText.setTextColor(
-                    if (reliable) Color.rgb(34, 197, 94)
-                    else if (message.contains("interference", true) ||
-                        message.contains("weak", true) || message.contains("unreliable", true)
-                    ) Color.rgb(249, 115, 22) else secondary
+                    when {
+                        message == "Facing Qibla" -> Color.rgb(34, 197, 94)
+                        !reliable && message != "Finding compass direction…" &&
+                            message != "Live compass unavailable — showing the calculated bearing only." ->
+                            Color.rgb(249, 115, 22)
+                        else -> secondary
+                    }
                 )
+                calibrateButton.visibility = if (
+                    !reliable &&
+                    message != "Finding compass direction…" &&
+                    message != "Live compass unavailable — showing the calculated bearing only." &&
+                    (rotationSensor != null || (accelSensor != null && magSensor != null))
+                ) View.VISIBLE else View.GONE
                 updateCompassDiagnostics()
             }
             compass.setSensorAvailable(
@@ -1259,7 +1280,6 @@ class MainActivity : FragmentActivity() {
             )
             compass.refreshStatus()
         })
-        showCompassCalibrationPrompt()
         content.addView(card("About Qibla") {
             addText(it, "The Qibla is the direction faced during prayer, toward the Kaaba in Mecca. The compass shows this direction relative to north as detected by your phone.")
         })
@@ -1376,7 +1396,7 @@ class MainActivity : FragmentActivity() {
             }
 
             lastStatus = message
-            statusListener?.invoke(message, reliable && message == "Facing Qibla")
+            statusListener?.invoke(message, reliable)
         }
 
         fun refreshStatus() {
@@ -1927,31 +1947,7 @@ class MainActivity : FragmentActivity() {
         content.addView(qiblaAction)
         val date = todayKey()
         val times = parsePrayerTimes(Prefs.prayerTimes(this))
-        val rawTimes = if (Prefs.prayerDate(this) == date) parsePrayerTimesRaw(Prefs.prayerTimes(this)) else emptyMap()
-        val countdownCard = card("Next prayer") {
-            val nextName = TextView(this).apply { textSize = 24f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(purple) }
-            val remaining = TextView(this).apply { textSize = 14f; gravity = Gravity.CENTER; setTextColor(secondary) }
-            it.addView(nextName)
-            it.addView(remaining)
-            val tick = object : Runnable {
-                override fun run() {
-                    if (currentPage != 2 || isFinishing || isDestroyed) return
-                    val next = PrayerTimeMath.nextPrayer(System.currentTimeMillis(), rawTimes)
-                    if (next == null) {
-                        nextName.text = translate("Prayer times unavailable")
-                        remaining.text = translate("Refresh your location to calculate prayer times.")
-                    } else {
-                        nextName.text = translate(next.first)
-                        val seconds = ((next.second - System.currentTimeMillis()).coerceAtLeast(0L) / 1000L)
-                        remaining.text = String.format(Locale.getDefault(), "%02d:%02d:%02d", seconds / 3600, (seconds % 3600) / 60, seconds % 60)
-                    }
-                    Handler(Looper.getMainLooper()).postDelayed(this, 1000L)
-                }
-            }
-            prayerCountdownRunnable = tick
-            tick.run()
-        }
-        content.addView(countdownCard)
+        content.addView(nextPrayerCountdownCard(2))
         val timesCard = card("Today's prayer times") {
             val dateText = TextView(this).apply {
                 text = if (Prefs.prayerDate(this@MainActivity) == date) displayDate() else "No current schedule cached"
@@ -1992,6 +1988,7 @@ class MainActivity : FragmentActivity() {
         }
         content.addView(card("Location and updates") {
             addText(it, "Prayer times are fetched once per day and cached for offline use.")
+            addText(it, "Travel mode checks your location while the app is open and refreshes after a move of about 20 km. It does not track you in the background.")
             val gps = Switch(this).apply {
                 text = "Use device location"
                 textSize = 16f
@@ -2006,7 +2003,16 @@ class MainActivity : FragmentActivity() {
                 isChecked = Prefs.travelMode(this@MainActivity)
                 setOnCheckedChangeListener { _, checked ->
                     Prefs.setTravelMode(this@MainActivity, checked)
-                    if (checked && Prefs.useGps(this@MainActivity)) maybeRefreshForTravel(force = true)
+                    if (checked && Prefs.useGps(this@MainActivity)) {
+                        if (hasLocationPermission()) {
+                            maybeRefreshForTravel(force = true)
+                            startTravelLocationUpdates()
+                        } else {
+                            updatePrayerTimes(true, "", "")
+                        }
+                    } else {
+                        stopTravelLocationUpdates()
+                    }
                 }
             }
             it.addView(travel)
@@ -2038,6 +2044,16 @@ class MainActivity : FragmentActivity() {
             gps.setOnCheckedChangeListener { _, checked ->
                 Prefs.setUseGps(this@MainActivity, checked)
                 updateLocationInputs()
+                if (!checked) {
+                    stopTravelLocationUpdates()
+                } else if (Prefs.travelMode(this@MainActivity)) {
+                    if (hasLocationPermission()) {
+                        maybeRefreshForTravel(force = true)
+                        startTravelLocationUpdates()
+                    } else {
+                        updatePrayerTimes(true, "", "")
+                    }
+                }
             }
             updateLocationInputs()
             val refresh = actionButton("Update prayer times")
@@ -2049,7 +2065,12 @@ class MainActivity : FragmentActivity() {
             it.addView(refresh)
         })
         if (Prefs.prayerDate(this) != date) updatePrayerTimes(Prefs.useGps(this), Prefs.latitude(this), Prefs.longitude(this))
-        if (Prefs.travelMode(this) && Prefs.useGps(this)) maybeRefreshForTravel()
+        if (Prefs.travelMode(this) && Prefs.useGps(this)) {
+            maybeRefreshForTravel()
+            startTravelLocationUpdates()
+        } else {
+            stopTravelLocationUpdates()
+        }
         localizeTree(content)
         refreshNavigation()
     }
@@ -2085,8 +2106,12 @@ class MainActivity : FragmentActivity() {
         fetchPrayerTimesFor(coordinates.first, coordinates.second)
     }
 
-    private fun fetchPrayerTimesFor(latitude: Double, longitude: Double) {
-        if (prayerRequestInFlight) return
+    private fun fetchPrayerTimesFor(latitude: Double, longitude: Double, force: Boolean = false) {
+        if (prayerRequestInFlight && !force) return
+        if (force) {
+            prayerRequestId++
+            prayerRequestInFlight = false
+        }
         prayerRequestInFlight = true
         val requestId = ++prayerRequestId
         val method = Prefs.prayerMethod(this)
@@ -2156,6 +2181,72 @@ class MainActivity : FragmentActivity() {
         }, 15_000L)
     }
 
+    private fun startTravelLocationUpdates() {
+        if (travelLocationListener != null ||
+            !Prefs.travelMode(this) ||
+            !Prefs.useGps(this) ||
+            !hasLocationPermission()
+        ) return
+
+        val manager = getSystemService(LOCATION_SERVICE) as LocationManager
+        val providers = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+            .filter { runCatching { manager.isProviderEnabled(it) }.getOrDefault(false) }
+        if (providers.isEmpty()) return
+
+        val listener = object : LocationListener {
+            override fun onLocationChanged(location: Location) {
+                if (travelLocationListener !== this ||
+                    !Prefs.travelMode(this@MainActivity) ||
+                    !Prefs.useGps(this@MainActivity)
+                ) return
+                if (!location.latitude.isFinite() || !location.longitude.isFinite() ||
+                    location.latitude !in -90.0..90.0 || location.longitude !in -180.0..180.0
+                ) return
+                if (location.hasAccuracy() && location.accuracy > 20_000f) return
+
+                val oldLat = Prefs.latitude(this@MainActivity).toDoubleOrNull()
+                val oldLon = Prefs.longitude(this@MainActivity).toDoubleOrNull()
+                val movedEnough = if (oldLat == null || oldLon == null) true else {
+                    val distance = FloatArray(1)
+                    Location.distanceBetween(
+                        oldLat, oldLon, location.latitude, location.longitude, distance
+                    )
+                    PrayerTimeMath.shouldRefreshAfterTravel(distance[0])
+                }
+                if (movedEnough) {
+                    Prefs.setCoordinates(
+                        this@MainActivity,
+                        location.latitude.toString(),
+                        location.longitude.toString()
+                    )
+                    // Invalidate an older city's pending monthly response immediately.
+                    fetchMonthlyPrayerTimesFor(location.latitude, location.longitude)
+                    fetchPrayerTimesFor(location.latitude, location.longitude, force = true)
+                }
+            }
+        }
+
+        travelLocationListener = listener
+        var requested = false
+        providers.forEach { provider ->
+            if (runCatching {
+                manager.requestLocationUpdates(
+                    provider, 5 * 60_000L, 10_000f, listener, Looper.getMainLooper()
+                )
+                true
+            }.getOrDefault(false)) requested = true
+        }
+        if (!requested) travelLocationListener = null
+    }
+
+    private fun stopTravelLocationUpdates() {
+        val listener = travelLocationListener ?: return
+        travelLocationListener = null
+        runCatching {
+            (getSystemService(LOCATION_SERVICE) as LocationManager).removeUpdates(listener)
+        }
+    }
+
     private fun currentLocation(): Pair<Double, Double>? {
         val manager = getSystemService(LOCATION_SERVICE) as LocationManager
         val providers = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
@@ -2174,19 +2265,49 @@ class MainActivity : FragmentActivity() {
 
     private fun monthlyPrayerCard(): View = card("Monthly prayer timetable") { body ->
         addText(body, "The current month's timetable is saved on this device and remains available offline.")
+        val monthTitle = TextView(this).apply {
+            text = SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(Date())
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(purple)
+            setPadding(0, dp(4), 0, dp(10))
+        }
+        body.addView(monthTitle)
         val cacheMatchesCurrentLocation = Prefs.prayerMonth(this) == currentMonthCacheKey()
         val rows = if (cacheMatchesCurrentLocation) parseMonthlyPrayerTimes(Prefs.prayerMonthTimes(this)) else emptyList()
         if (rows.isEmpty()) {
             addText(body, "No monthly timetable cached yet. Connect once to download it.")
         } else {
-            val scroller = ScrollView(this)
-            val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            rows.forEach { row ->
-                list.addView(TextView(this).apply { text = row.joinToString("   "); textSize = 11f; setTextColor(Color.WHITE); setPadding(0, dp(7), 0, dp(7)) })
-                list.addView(View(this).apply { setBackgroundColor(border) }, LinearLayout.LayoutParams(-1, dp(1)))
+            val table = TableLayout(this)
+            fun addTableRow(values: List<String>, header: Boolean) {
+                val row = TableRow(this)
+                values.forEachIndexed { index, value ->
+                    val cell = TextView(this).apply {
+                        text = value
+                        textSize = if (header) 11f else 12f
+                        typeface = if (header) Typeface.DEFAULT_BOLD else Typeface.NORMAL
+                        setTextColor(if (header) purple else Color.WHITE)
+                        gravity = Gravity.CENTER
+                        setPadding(dp(3), dp(8), dp(3), dp(8))
+                        if (header) setBackgroundColor(panelRaised)
+                    }
+                    row.addView(cell, TableRow.LayoutParams(
+                        if (index == 0) dp(42) else dp(62), dp(40)
+                    ))
+                }
+                table.addView(row)
+                if (!header) {
+                    table.addView(View(this).apply { setBackgroundColor(border) },
+                        TableLayout.LayoutParams(-1, dp(1)))
+                }
             }
-            scroller.addView(list)
-            body.addView(scroller, LinearLayout.LayoutParams(-1, dp(360)))
+            addTableRow(listOf("Date", "Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"), true)
+            rows.forEach { addTableRow(it, false) }
+            val horizontal = HorizontalScrollView(this).apply {
+                isHorizontalScrollBarEnabled = true
+                addView(table)
+            }
+            body.addView(horizontal, LinearLayout.LayoutParams(-1, -2))
         }
     }
 
@@ -2249,10 +2370,20 @@ class MainActivity : FragmentActivity() {
             Location.distanceBetween(oldLat, oldLon, location.first, location.second, distance)
             distance[0] >= 20_000f
         }
-        if (moved) {
+        if (moved && PrayerTimeMath.shouldRefreshAfterTravel(distanceForTravel(oldLat, oldLon, location.first, location.second))) {
             Prefs.setCoordinates(this, location.first.toString(), location.second.toString())
-            fetchPrayerTimesFor(location.first, location.second)
+            fetchMonthlyPrayerTimesFor(location.first, location.second)
+            fetchPrayerTimesFor(location.first, location.second, force = true)
         }
+    }
+
+    private fun distanceForTravel(
+        oldLatitude: Double?, oldLongitude: Double?, newLatitude: Double, newLongitude: Double
+    ): Float {
+        if (oldLatitude == null || oldLongitude == null) return Float.POSITIVE_INFINITY
+        val distance = FloatArray(1)
+        Location.distanceBetween(oldLatitude, oldLongitude, newLatitude, newLongitude, distance)
+        return distance[0]
     }
 
     private fun fetchPrayerTimes(latitude: Double, longitude: Double, method: Int): JSONObject? {
@@ -2313,7 +2444,13 @@ class MainActivity : FragmentActivity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == LOCATION_REQUEST && hasLocationPermission()) showPrayers()
+        if (requestCode == LOCATION_REQUEST && hasLocationPermission()) {
+            if (currentPage == 2) showPrayers()
+            if (Prefs.travelMode(this) && Prefs.useGps(this)) {
+                maybeRefreshForTravel(force = true)
+                startTravelLocationUpdates()
+            }
+        }
     }
 
     private fun card(title: String, body: (LinearLayout) -> Unit): View {
