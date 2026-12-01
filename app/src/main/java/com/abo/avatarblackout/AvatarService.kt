@@ -1227,30 +1227,83 @@ class AvatarService : AccessibilityService() {
         return false
     }
 
-    /** Telegram chat-list row (full width, ~72dp tall): the avatar is a 54dp circle at the left. */
+    /**
+     * Telegram Contacts rows expose their avatar as a generic android.view.View inside a
+     * CheckBox row. Use that real child bound instead of estimating from the row height.
+     * UIAutomator/Accessibility clips partially visible child bounds, so reconstruct the
+     * full circle at the clipped edge and let the row/list intersection clip the overlay.
+     */
     private fun telegramRow(c: AccessibilityNodeInfo, list: Rect, out: MutableList<Item>) {
         if (!c.isVisibleToUser || c.childCount == 0 || !hasContactRowContent(c, 0)) return
-        val r = Rect(); c.getBoundsInScreen(r)
+        val row = Rect().also { c.getBoundsInScreen(it) }
+        if (row.isEmpty || row.width() < resources.displayMetrics.widthPixels * 0.9f) return
+
         val dp = resources.displayMetrics.density
-        if (r.width() < resources.displayMetrics.widthPixels * 0.9f) return
+        val visibleClip = Rect(row)
+        if (!visibleClip.intersect(list)) return
+
+        // This is the Contacts-screen structure from Telegram's accessibility tree:
+        // CheckBox -> android.view.View (avatar), TextView (name), Switch, TextView (status).
+        // Deliberately do not classify photos versus initials: both use this same avatar view.
+        if (c.className?.toString() == "android.widget.CheckBox") {
+            for (i in 0 until c.childCount) {
+                val child = c.getChild(i) ?: continue
+                if (child.className?.toString() != "android.view.View" ||
+                    !child.isVisibleToUser
+                ) continue
+
+                val avatar = Rect().also { child.getBoundsInScreen(it) }
+                val width = avatar.width()
+                val height = avatar.height()
+                val minAvatar = (32 * dp).toInt()
+                val maxAvatar = (56 * dp).toInt()
+                val leftInset = avatar.left - row.left
+                if (width !in minAvatar..maxAvatar ||
+                    leftInset !in (8 * dp).toInt()..(24 * dp).toInt() ||
+                    height <= 0
+                ) continue
+
+                val fullAvatar = if (height.toFloat() / width >= 0.8f) {
+                    Rect(avatar)
+                } else {
+                    // A clipped top/bottom row still exposes the original avatar width.
+                    // Rebuild the missing part from the visible edge, then clip to the row.
+                    if (height.toFloat() / width < 0.25f) continue
+                    val clippedAtBottom = avatar.centerY() >
+                        resources.displayMetrics.heightPixels / 2
+                    if (clippedAtBottom) {
+                        Rect(avatar.left, avatar.top, avatar.right, avatar.top + width)
+                    } else {
+                        Rect(avatar.left, avatar.bottom - width, avatar.right, avatar.bottom)
+                    }
+                }
+                out.add(Item(maskFor(fullAvatar), visibleClip))
+                return
+            }
+        }
+
+        // Keep the older Telegram row-layout fallback for versions/screens that do not expose
+        // the generic avatar child. The Contacts hierarchy above is handled without this guess.
         val full = 72 * dp
-        val h = r.height()
+        val h = row.height()
         val whole = h >= (66 * dp).toInt() && h <= (80 * dp).toInt()
         val partial = h in 1 until (66 * dp).toInt()
         val rowH: Float
         val rowTop: Float
         when {
-            whole -> { rowH = h.toFloat(); rowTop = r.top.toFloat() }
-            partial && r.top <= list.top + 2 -> { rowH = full; rowTop = r.bottom - full }
-            partial && r.bottom >= list.bottom - 2 -> { rowH = full; rowTop = r.top.toFloat() }
+            whole -> { rowH = h.toFloat(); rowTop = row.top.toFloat() }
+            partial && row.top <= list.top + 2 -> { rowH = full; rowTop = row.bottom - full }
+            partial && row.bottom >= list.bottom - 2 -> { rowH = full; rowTop = row.top.toFloat() }
             else -> return
         }
         val size = rowH * 0.75f
-        val left = r.left + rowH * 0.125f
+        val left = row.left + rowH * 0.125f
         val top = rowTop + (rowH - size) / 2f
-        out.add(Item(Rect(left.toInt(), top.toInt(), (left + size).toInt(), (top + size).toInt()), r))
+        out.add(Item(
+            maskFor(Rect(left.toInt(), top.toInt(), (left + size).toInt(), (top + size).toInt())),
+            visibleClip
+        ))
     }
-
     /** A full-width Telegram row; inside a chat these are the messages. */
     private fun telegramMsgRow(c: AccessibilityNodeInfo, out: MutableList<Rect>) {
         if (!c.isVisibleToUser || c.className?.contains("ViewGroup") != true) return
