@@ -279,6 +279,8 @@ class MainActivity : FragmentActivity() {
     override fun onPause() {
         if (::mainScrollView.isInitialized) savedScrollY = mainScrollView.scrollY
         super.onPause()
+        prayerCountdownRunnable?.let { Handler(Looper.getMainLooper()).removeCallbacks(it) }
+        prayerCountdownRunnable = null
         AvatarService.instance?.endTemporaryReveal()
         unregisterSensors()
     }
