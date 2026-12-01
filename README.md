@@ -6,8 +6,10 @@ regions, per-app layouts, a Sibha counter, Qibla compass, and cached prayer time
 ## Lowery
 
 Enable Swizy's accessibility service, then turn Lowery on in the app. Automatic
-avatar masking currently supports WhatsApp, WhatsApp Business, LinkedIn, and
-Telegram variants. Choose a simple privacy line, a dynamic circle, or **Do
+avatar masking currently supports WhatsApp, WhatsApp Business, LinkedIn,
+Telegram variants, and Instagram. Detection depends on the accessibility
+structure exposed by each app version, so some screens may still require a
+manual Lowery region. Choose a simple privacy line, a dynamic circle, or **Do
 nothing (manual only)** in Settings.
 
 To create a manual region, open Lowery and summon the floating control. Choose
