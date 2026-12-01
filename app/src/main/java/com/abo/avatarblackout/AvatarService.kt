@@ -44,7 +44,7 @@ class AvatarService : AccessibilityService() {
             "org.telegram.messenger", "org.telegram.messenger.web", "org.telegram.plus"
         )
         private val TARGETS = setOf(
-            "com.whatsapp", "com.whatsapp.w4b", "com.linkedin.android", "org.thunderdog.challegram"
+            "com.whatsapp", "com.whatsapp.w4b", "com.linkedin.android", "org.thunderdog.challegram", "com.instagram.android"
         ) + TELEGRAM
         private const val LINKEDIN = "com.linkedin.android"
         // view-id fragments that mark a profile picture
