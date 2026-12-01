@@ -20,7 +20,7 @@ class BlackoutTile : TileService() {
         if (service == null) {
             Toast.makeText(
                 this,
-                "Enable Swizy in Android Accessibility settings first.",
+                translate("Enable Swizy in Android Accessibility settings first."),
                 Toast.LENGTH_LONG
             ).show()
             update()
@@ -47,16 +47,29 @@ class BlackoutTile : TileService() {
         val tile = qsTile ?: return
         val serviceConnected = AvatarService.instance != null
         val enabled = serviceConnected && Prefs.isEnabled(this)
-        tile.label = if (enabled) "Swizy on" else "Swizy"
+        tile.label = translate(if (enabled) "Swizy on" else "Swizy")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            tile.subtitle = if (serviceConnected) {
+            tile.subtitle = translate(if (serviceConnected) {
                 if (enabled) "Protection active" else "Protection paused"
             } else {
                 "Enable accessibility service"
-            }
+            })
         }
         tile.icon = Icon.createWithResource(this, R.drawable.ic_tile)
         tile.state = if (enabled) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         tile.updateTile()
+    }
+
+    private fun translate(value: String): String {
+        val language = if (Build.VERSION.SDK_INT >= 33) {
+            runCatching {
+                val locales = getSystemService(android.app.LocaleManager::class.java).applicationLocales
+                if (!locales.isEmpty) locales[0].language else null
+            }.getOrNull()
+        } else null
+        val selected = language?.takeIf { it.isNotBlank() }
+            ?: getSharedPreferences("avb", MODE_PRIVATE).getString("app_language", "ar")
+            ?: "ar"
+        return UiText.translate(value, selected)
     }
 }
