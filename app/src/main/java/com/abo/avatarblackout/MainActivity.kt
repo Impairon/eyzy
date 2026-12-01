@@ -286,6 +286,12 @@ class MainActivity : FragmentActivity() {
         prayerCountdownRunnable?.let { Handler(Looper.getMainLooper()).removeCallbacks(it) }
         prayerCountdownRunnable = null
         stopTravelLocationUpdates()
+        activeLocationListener?.let { listener ->
+            runCatching {
+                (getSystemService(LOCATION_SERVICE) as LocationManager).removeUpdates(listener)
+            }
+        }
+        activeLocationListener = null
         AvatarService.instance?.endTemporaryReveal()
         unregisterSensors()
     }
