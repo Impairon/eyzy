@@ -84,6 +84,7 @@ class MainActivity : FragmentActivity() {
     private var prayerCountdownRunnable: Runnable? = null
     private var activeLocationListener: LocationListener? = null
     private var travelLocationListener: LocationListener? = null
+    private var pendingTravelCoordinates: Pair<Double, Double>? = null
     private var unlockedThisSession = false
     private var lockPromptActive = false
     private var deviceCredentialLauncherActive = false
@@ -235,10 +236,7 @@ class MainActivity : FragmentActivity() {
         } else {
             registerSensors()
         }
-        if (Prefs.travelMode(this) && Prefs.useGps(this)) {
-            maybeRefreshForTravel()
-            startTravelLocationUpdates()
-        }
+        if (Prefs.travelMode(this) && Prefs.useGps(this)) startTravelLocationUpdates()
         enforceAppLock()
     }
 
@@ -2120,6 +2118,7 @@ class MainActivity : FragmentActivity() {
             runOnUiThread {
                 if (requestId != prayerRequestId) return@runOnUiThread
                 prayerRequestInFlight = false
+                pendingTravelCoordinates = null
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 if (result != null) {
                     Prefs.setCoordinates(this, latitude.toString(), longitude.toString())
@@ -2214,7 +2213,7 @@ class MainActivity : FragmentActivity() {
                 if (movedEnough) {
                     // Keep the last successful location/cache intact until the new
                     // city's daily timings have actually been fetched.
-                    fetchPrayerTimesFor(location.latitude, location.longitude, force = true)
+                    refreshForTravelLocation(location.latitude, location.longitude)
                 }
             }
         }
@@ -2361,11 +2360,17 @@ class MainActivity : FragmentActivity() {
         val distance = if (oldLat == null || oldLon == null) null else
             distanceForTravel(oldLat, oldLon, location.first, location.second)
         val moved = distance == null || PrayerTimeMath.shouldRefreshAfterTravel(distance)
-        if (moved) {
-            // fetchPrayerTimesFor persists the new coordinates only after success,
-            // preserving the last valid offline timetable if the network is unavailable.
-            fetchPrayerTimesFor(location.first, location.second, force = true)
-        }
+        if (moved) refreshForTravelLocation(location.first, location.second)
+    }
+
+    private fun refreshForTravelLocation(latitude: Double, longitude: Double) {
+        val pending = pendingTravelCoordinates
+        if (pending != null &&
+            distanceForTravel(pending.first, pending.second, latitude, longitude) < 5_000f
+        ) return
+        pendingTravelCoordinates = latitude to longitude
+        // The new coordinates are persisted only after the daily request succeeds.
+        fetchPrayerTimesFor(latitude, longitude, force = true)
     }
 
     private fun distanceForTravel(
