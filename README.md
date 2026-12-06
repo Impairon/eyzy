@@ -33,6 +33,24 @@ it to the bottom close target to dismiss the current control session.
 - Optional headset long-press time announcement
 - Local crash log; logs are not uploaded automatically
 
+## Privacy and permissions
+
+- Lowery's accessibility-based screen inspection, avatar detection, masks, and
+  saved regions are processed on-device. Screen contents and accessibility
+  trees are not uploaded.
+- Prayer-time refreshes contact the Aladhan API over HTTPS. The request includes
+  the requested date or month, calculation method, Asr school, and coordinates
+  rounded to two decimal places (approximately 1 km). Exact saved coordinates
+  remain on the device for local Qibla and travel calculations.
+- Location is used for initial prayer-time setup, schedule refreshes, and the
+  optional travel mode. The app requests approximate location only; it does not
+  request background-location permission.
+- The monthly prayer timetable and daily times are cached locally for offline
+  viewing. A new month, location, or calculation-method change requires an
+  internet refresh, but normal day-to-day use does not require a new GPS fix.
+- Crash logs remain in the app's private storage and are not uploaded
+  automatically.
+
 ## Build
 
 The project uses Gradle and JDK 17. Build a debug APK with:
