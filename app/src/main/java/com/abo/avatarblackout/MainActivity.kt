@@ -2179,6 +2179,10 @@ class MainActivity : FragmentActivity() {
 
     private fun requestCurrentLocation() {
         if (activeLocationListener != null) return
+        if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), LOCATION_REQUEST)
+            return
+        }
         val manager = getSystemService(LOCATION_SERVICE) as LocationManager
         val providers = locationProviders
             .filter { runCatching { manager.isProviderEnabled(it) }.getOrDefault(false) }
@@ -2227,6 +2231,7 @@ class MainActivity : FragmentActivity() {
             !Prefs.useGps(this) ||
             !hasLocationPermission()
         ) return
+        if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) return
 
         val manager = getSystemService(LOCATION_SERVICE) as LocationManager
         val providers = locationProviders
