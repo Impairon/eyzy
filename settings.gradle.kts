@@ -4,5 +4,5 @@ pluginManagement {
 dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
-rootProject.name = "AvatarBlackout"
+rootProject.name = "Swizy"
 include(":app")
