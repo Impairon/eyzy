@@ -288,8 +288,16 @@ class AvatarService : AccessibilityService() {
             scheduleScan(0L)
             return
         }
-        // Window switches should be handled immediately; scrolling and content churn can wait.
-        val delay = when (e?.eventType) {
+        // Keep window-switch events global so leaving a supported app always clears its
+        // overlay. Scroll/content events are useful only for supported apps or saved profiles.
+        val eventType = e?.eventType
+        val isContentOrScroll = eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED ||
+            eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+        if (isContentOrScroll && eventPkg.isNotBlank() &&
+            eventPkg !in TARGETS && !Prefs.hasProfileForPackage(this, eventPkg)
+        ) return
+
+        val delay = when (eventType) {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
             AccessibilityEvent.TYPE_WINDOWS_CHANGED -> 0L
             AccessibilityEvent.TYPE_VIEW_SCROLLED ->
