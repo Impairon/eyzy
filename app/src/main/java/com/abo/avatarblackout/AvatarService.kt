@@ -101,8 +101,13 @@ class AvatarService : AccessibilityService() {
     private var timeSpeakerReady = false
     private var configuredTtsLocale: Locale? = null
     private var pendingTimeText: String? = null
-    private val speechTimeout = Runnable { finishTimeAnnouncement() }
+    private var pendingTimeUtteranceId: String? = null
+    private var activeUtteranceId: String? = null
+    private var utteranceSequence = 0L
+    private var speechTimeout: Runnable? = null
+    private var pendingTimeAnnouncement = false
     private var headsetKeyDown = false
+    private var headsetKeyDownTime = 0L
     private var headsetLongPressTriggered = false
     private var replayingMediaKey = false
     private val headsetLongPress = Runnable {
@@ -154,14 +159,20 @@ class AvatarService : AccessibilityService() {
         control = null
         hideCloseTarget()
         handler.removeCallbacks(headsetLongPress)
-        handler.removeCallbacks(speechTimeout)
+        speechTimeout?.let { handler.removeCallbacks(it) }
+        speechTimeout = null
         timeSpeaker?.stop()
         timeSpeaker?.shutdown()
         timeSpeaker = null
         timeSpeakerReady = false
         configuredTtsLocale = null
         pendingTimeText = null
+        pendingTimeUtteranceId = null
+        activeUtteranceId = null
+        pendingTimeAnnouncement = false
         speakingTime = false
+        headsetKeyDown = false
+        headsetKeyDownTime = 0L
         manualSessionActive = false
         profileCreationId = null
         profileCreationPackage = null
@@ -204,10 +215,12 @@ class AvatarService : AccessibilityService() {
 
         when (event.action) {
             KeyEvent.ACTION_DOWN -> {
-                // Some Bluetooth remotes deliver a repeated DOWN as the first event seen by an
-                // accessibility service. Treat the first DOWN we observe as the start of a press.
-                if (!headsetKeyDown) {
+                // A missing ACTION_UP must not poison the next press. A fresh DOWN
+                // (repeatCount == 0) always starts a new press, even if the previous
+                // headset event was never paired with its UP event.
+                if (!headsetKeyDown || event.repeatCount == 0) {
                     headsetKeyDown = true
+                    headsetKeyDownTime = event.downTime
                     headsetLongPressTriggered = false
                     handler.removeCallbacks(headsetLongPress)
                     handler.postDelayed(headsetLongPress, 700L)
@@ -216,12 +229,16 @@ class AvatarService : AccessibilityService() {
                 return true
             }
             KeyEvent.ACTION_UP -> {
+                val matchesCurrentPress = headsetKeyDown &&
+                    (event.downTime == 0L || headsetKeyDownTime == 0L ||
+                        event.downTime == headsetKeyDownTime)
+                if (!matchesCurrentPress) return true
                 handler.removeCallbacks(headsetLongPress)
                 val wasLongPress = headsetLongPressTriggered
-                val hadMatchingDown = headsetKeyDown
                 headsetKeyDown = false
+                headsetKeyDownTime = 0L
                 headsetLongPressTriggered = false
-                if (hadMatchingDown && !wasLongPress) dispatchMediaKey(event.keyCode)
+                if (!wasLongPress) dispatchMediaKey(event.keyCode)
                 return true
             }
             else -> return true
@@ -319,18 +336,28 @@ class AvatarService : AccessibilityService() {
 
     /** Says the time out loud. Also used by the "Say the time now" button in Settings. */
     fun announceCurrentTime() {
-        if (speakingTime) return
+        // Keep one repeat request instead of silently dropping a press while TTS is busy.
+        if (speakingTime) {
+            pendingTimeAnnouncement = true
+            return
+        }
         val locale = configuredTtsLocale ?: Locale.getDefault()
         val pattern = if (DateFormat.is24HourFormat(this)) "H:mm" else "h:mm a"
         val time = SimpleDateFormat(pattern, locale).format(Date())
         val text = if (locale.language == "en") "The time is $time" else time
         val audio = getSystemService(AudioManager::class.java)
-        resumeAfterTime = audio?.isMusicActive == true
-        if (resumeAfterTime) dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PAUSE)
+        if (!resumeAfterTime) {
+            resumeAfterTime = audio?.isMusicActive == true
+            if (resumeAfterTime) dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PAUSE)
+        }
         speakingTime = true
-        handler.removeCallbacks(speechTimeout)
-        handler.postDelayed(speechTimeout, 15_000L)
-        speakTimeText(text)
+        val utteranceId = "swizy-time-${++utteranceSequence}"
+        activeUtteranceId = utteranceId
+        speechTimeout?.let { handler.removeCallbacks(it) }
+        val timeout = Runnable { finishTimeAnnouncement(utteranceId) }
+        speechTimeout = timeout
+        handler.postDelayed(timeout, 20_000L)
+        speakTimeText(text, utteranceId)
     }
 
     /** Prepare Android TTS before the first headset press instead of paying its cold-start cost. */
@@ -342,8 +369,10 @@ class AvatarService : AccessibilityService() {
                 Log.w(TAG, "text-to-speech failed to start: $status")
                 timeSpeaker = null
                 timeSpeakerReady = false
+                val failedId = pendingTimeUtteranceId ?: activeUtteranceId
                 pendingTimeText = null
-                finishTimeAnnouncement()
+                pendingTimeUtteranceId = null
+                if (failedId != null) finishTimeAnnouncement(failedId)
                 return@TextToSpeech
             }
             configureSystemVoice(tts)
@@ -354,34 +383,51 @@ class AvatarService : AccessibilityService() {
                     .build()
             )
             tts.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
-                override fun onStart(utteranceId: String?) = Unit
+                override fun onStart(utteranceId: String?) {
+                    Log.d(TAG, "time announcement started: $utteranceId")
+                }
                 @Deprecated("Deprecated in Java")
-                override fun onError(utteranceId: String?) { handler.post { finishTimeAnnouncement() } }
-                override fun onDone(utteranceId: String?) { handler.post { finishTimeAnnouncement() } }
+                override fun onError(utteranceId: String?) {
+                    utteranceId?.let { id -> handler.post { finishTimeAnnouncement(id) } }
+                }
+                override fun onError(utteranceId: String?, errorCode: Int) {
+                    Log.w(TAG, "time announcement error $errorCode: $utteranceId")
+                    utteranceId?.let { id -> handler.post { finishTimeAnnouncement(id) } }
+                }
+                override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                    utteranceId?.let { id -> handler.post { finishTimeAnnouncement(id) } }
+                }
+                override fun onDone(utteranceId: String?) {
+                    utteranceId?.let { id -> handler.post { finishTimeAnnouncement(id) } }
+                }
             })
             timeSpeakerReady = true
-            pendingTimeText?.let { pending ->
-                pendingTimeText = null
-                val result = tts.speak(pending, TextToSpeech.QUEUE_FLUSH, null, "swizy-time")
+            val pending = pendingTimeText
+            val pendingId = pendingTimeUtteranceId
+            pendingTimeText = null
+            pendingTimeUtteranceId = null
+            if (pending != null && pendingId != null && pendingId == activeUtteranceId) {
+                val result = tts.speak(pending, TextToSpeech.QUEUE_FLUSH, null, pendingId)
                 if (result == TextToSpeech.ERROR) {
                     Log.w(TAG, "Android rejected the time announcement")
-                    finishTimeAnnouncement()
+                    finishTimeAnnouncement(pendingId)
                 }
             }
         }
     }
 
-    private fun speakTimeText(text: String) {
+    private fun speakTimeText(text: String, utteranceId: String) {
         val engine = timeSpeaker
         if (engine == null || !timeSpeakerReady) {
             pendingTimeText = text
+            pendingTimeUtteranceId = utteranceId
             initializeTimeSpeaker()
             return
         }
-        val result = engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "swizy-time")
+        val result = engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
         if (result == TextToSpeech.ERROR) {
             Log.w(TAG, "Android rejected the time announcement")
-            finishTimeAnnouncement()
+            finishTimeAnnouncement(utteranceId)
         }
     }
 
@@ -402,10 +448,21 @@ class AvatarService : AccessibilityService() {
         Log.d(TAG, "using Android configured TTS voice ${selected.name} (${selected.locale})")
     }
 
-    private fun finishTimeAnnouncement() {
-        handler.removeCallbacks(speechTimeout)
+    private fun finishTimeAnnouncement(utteranceId: String? = null) {
+        if (utteranceId != null && utteranceId != activeUtteranceId) return
+        speechTimeout?.let { handler.removeCallbacks(it) }
+        speechTimeout = null
         if (!speakingTime) return
         speakingTime = false
+        activeUtteranceId = null
+        pendingTimeText = null
+        pendingTimeUtteranceId = null
+        if (pendingTimeAnnouncement) {
+            pendingTimeAnnouncement = false
+            // Keep media paused across a queued repeat; resume only after the final utterance.
+            handler.post { announceCurrentTime() }
+            return
+        }
         if (resumeAfterTime) {
             resumeAfterTime = false
             dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY)
