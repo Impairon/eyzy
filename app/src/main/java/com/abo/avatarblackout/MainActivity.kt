@@ -81,6 +81,7 @@ class MainActivity : FragmentActivity() {
     private var pageBeforeSettings = 0
     private var settingsButton: ImageButton? = null
     private var prayerRequestInFlight = false
+    private val prayerRepository by lazy { PrayerRepository() }
     private var prayerRequestId = 0L
     private var monthlyPrayerRequestId = 0L
     private var monthlyPrayerRequestKey: String? = null
@@ -2146,21 +2147,35 @@ class MainActivity : FragmentActivity() {
         val method = Prefs.prayerMethod(this)
         Toast.makeText(this, translate("Updating prayer times…"), Toast.LENGTH_SHORT).show()
         thread(name = "prayer-update") {
-            val result = fetchPrayerTimes(latitude, longitude, method)
+            val result = prayerRepository.daily(
+                SimpleDateFormat("dd-MM-yyyy", Locale.US).format(Date()),
+                latitude, longitude, method, Prefs.asrSchool(this)
+            )
             runOnUiThread {
                 if (requestId != prayerRequestId) return@runOnUiThread
                 prayerRequestInFlight = false
                 pendingTravelCoordinates = null
                 if (isFinishing || isDestroyed) return@runOnUiThread
-                if (result != null) {
-                    Prefs.setCoordinates(this, latitude.toString(), longitude.toString())
-                    Prefs.setPrayerCache(this, todayKey(), result.toString())
-                    if (fetchMonthlyAfter) fetchMonthlyPrayerTimesFor(latitude, longitude)
-                    // A background response should never pull the user away from another page.
-                    if (currentPage == 2) showPrayers()
-                    Toast.makeText(this, translate("Prayer times updated"), Toast.LENGTH_SHORT).show()
-                } else {
-                    Toast.makeText(this, translate("Could not update. Cached times remain available."), Toast.LENGTH_LONG).show()
+                when (result) {
+                    is FetchResult.Ok -> {
+                        Prefs.setCoordinates(this, latitude.toString(), longitude.toString())
+                        Prefs.setPrayerCache(this, todayKey(), result.value.toString())
+                        if (fetchMonthlyAfter) fetchMonthlyPrayerTimesFor(latitude, longitude)
+                        if (currentPage == 2) showPrayers()
+                        Toast.makeText(this, translate("Prayer times updated"), Toast.LENGTH_SHORT).show()
+                    }
+                    is FetchResult.HttpError -> {
+                        val message = if (result.code == 429) {
+                            "Prayer service is temporarily limiting requests. Try again shortly."
+                        } else {
+                            "Prayer service error (\${result.code}). Cached times remain available."
+                        }
+                        Toast.makeText(this, translate(message), Toast.LENGTH_LONG).show()
+                    }
+                    is FetchResult.NetworkError ->
+                        Toast.makeText(this, translate("No internet connection. Cached times remain available."), Toast.LENGTH_LONG).show()
+                    FetchResult.BadPayload ->
+                        Toast.makeText(this, translate("Prayer service returned invalid data. Cached times remain available."), Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -2381,7 +2396,7 @@ class MainActivity : FragmentActivity() {
         val method = Prefs.prayerMethod(this)
         val school = Prefs.asrSchool(this)
         thread(name = "prayer-month-update") {
-            val result = fetchMonthlyPrayerTimes(latitude, longitude, year, month, method, school)
+            val result = prayerRepository.monthly(year, month, latitude, longitude, method, school)
             runOnUiThread {
                 if (requestId != monthlyPrayerRequestId) {
                     if (monthlyPrayerRequestKey == cacheKey) monthlyPrayerRequestKey = null
@@ -2389,38 +2404,20 @@ class MainActivity : FragmentActivity() {
                 }
                 monthlyPrayerRequestKey = null
                 if (isFinishing || isDestroyed) return@runOnUiThread
-                if (result != null) {
-                    Prefs.setPrayerMonthCache(this, cacheKey, result.toString())
+                if (result is FetchResult.Ok) {
+                    Prefs.setPrayerMonthCache(this, cacheKey, result.value.toString())
                     val todayTimes = cachedTodayPrayerTimesFromMonth()
                     if (todayTimes != null) {
                         Prefs.setPrayerCache(this, todayKey(), todayTimes.toString())
                     } else if (Prefs.prayerDate(this) != todayKey()) {
-                        // Keep the daily schedule available even if the monthly response
-                        // uses an unexpected date format or omits today's entry.
                         fetchPrayerTimesFor(latitude, longitude, fetchMonthlyAfter = false)
                     }
                     if (currentPage == 2) showPrayers()
                 } else if (Prefs.prayerDate(this) != todayKey()) {
-                    // The monthly endpoint may be unavailable; still refresh using saved
-                    // coordinates, without asking Android for another location fix.
                     fetchPrayerTimesFor(latitude, longitude, fetchMonthlyAfter = false)
                 }
             }
         }
-    }
-
-    private fun fetchMonthlyPrayerTimes(latitude: Double, longitude: Double, year: String, month: String, method: Int, school: Int): org.json.JSONArray? {
-        val url = URL("https://api.aladhan.com/v1/calendar/" + year + "/" + month +
-            "?latitude=" + encode(latitude) + "&longitude=" + encode(longitude) + "&method=" + method + "&school=" + school)
-        val connection = url.openConnection() as HttpURLConnection
-        return try {
-            connection.connectTimeout = 12_000
-            connection.readTimeout = 12_000
-            connection.requestMethod = "GET"
-            if (connection.responseCode !in 200..299) return null
-            val body = BufferedReader(InputStreamReader(connection.inputStream)).use { it.readText() }
-            org.json.JSONObject(body).getJSONArray("data")
-        } catch (_: Exception) { null } finally { connection.disconnect() }
     }
 
     private fun maybeRefreshForTravel(force: Boolean = false) {
@@ -2452,27 +2449,6 @@ class MainActivity : FragmentActivity() {
         val distance = FloatArray(1)
         Location.distanceBetween(oldLatitude, oldLongitude, newLatitude, newLongitude, distance)
         return distance[0]
-    }
-
-    private fun fetchPrayerTimes(latitude: Double, longitude: Double, method: Int): JSONObject? {
-        val date = SimpleDateFormat("dd-MM-yyyy", Locale.US).format(Date())
-        val url = URL(
-            "https://api.aladhan.com/v1/timings/$date?latitude=${encode(latitude)}" +
-                "&longitude=${encode(longitude)}&method=$method&school=${Prefs.asrSchool(this)}"
-        )
-        val connection = url.openConnection() as HttpURLConnection
-        return try {
-            connection.connectTimeout = 12_000
-            connection.readTimeout = 12_000
-            connection.requestMethod = "GET"
-            if (connection.responseCode !in 200..299) return null
-            val body = BufferedReader(InputStreamReader(connection.inputStream)).use { it.readText() }
-            JSONObject(body).getJSONObject("data").getJSONObject("timings")
-        } catch (_: Exception) {
-            null
-        } finally {
-            connection.disconnect()
-        }
     }
 
     private fun parsePrayerTimesRaw(json: String): Map<String, String> {
