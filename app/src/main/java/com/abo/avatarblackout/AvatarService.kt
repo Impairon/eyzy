@@ -1256,35 +1256,19 @@ class AvatarService : AccessibilityService() {
     }
 
     private fun avatarItem(n: AccessibilityNodeInfo, bounds: Rect): Item? {
-        val r = bounds
-        val w = r.width(); val h = r.height()
-        if (w <= 0 || h <= 0) return null
-        val dp = resources.displayMetrics.density
-        val id = n.viewIdResourceName?.lowercase() ?: ""
-        val cls = n.className?.toString() ?: ""
-        // WhatsApp exposes some avatars as Button / FrameLayout / TextView, so any view type counts here
-        val byId = AVATAR_ID.containsMatchIn(id) && w >= 16 * dp && w <= 160 * dp
-        // LinkedIn ids are less predictable: fall back to "small square image"
-        val isImage = cls.contains("ImageView")
-        val bySize = isImage && n.packageName?.toString() == LINKEDIN && w >= 28 * dp && w <= 110 * dp
-        if (!byId && !bySize) return null
-        val ratio = w.toFloat() / h
-        if (ratio >= 0.8f && ratio <= 1.25f) return Item(maskFor(r))
-        // Half scrolled off the top or bottom edge: rebuild the whole circle and clip it to what is visible
-        val textOnly = cls.contains("TextView") && !id.contains("initials")
-        if (byId && !textOnly) {
-            val geometry = AvatarGeometry.forPartiallyVisibleAvatar(
-                Box(r.left, r.top, r.right, r.bottom),
-                resources.displayMetrics.heightPixels
-            ) ?: return null
-            val full = geometry.mask
-            val clip = geometry.clip
-            return Item(
-                maskFor(Rect(full.left, full.top, full.right, full.bottom)),
-                Rect(clip.left, clip.top, clip.right, clip.bottom)
-            )
-        }
-        return null
+        val density = resources.displayMetrics.density
+        val candidate = AvatarDetectionEngine.classify(
+            packageName = n.packageName?.toString().orEmpty(),
+            viewId = n.viewIdResourceName,
+            className = n.className?.toString().orEmpty(),
+            bounds = Box(bounds.left, bounds.top, bounds.right, bounds.bottom),
+            density = density,
+            screenHeight = resources.displayMetrics.heightPixels
+        ) ?: return null
+        val mask = candidate.mask
+        val rect = maskFor(Rect(mask.left, mask.top, mask.right, mask.bottom))
+        val clip = candidate.clip?.let { Rect(it.left, it.top, it.right, it.bottom) }
+        return Item(rect, clip)
     }
 
     private fun lineFor(sc: Scan): Item? {
