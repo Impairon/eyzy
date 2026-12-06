@@ -1264,11 +1264,17 @@ class AvatarService : AccessibilityService() {
         if (ratio >= 0.8f && ratio <= 1.25f) return Item(maskFor(r))
         // Half scrolled off the top or bottom edge: rebuild the whole circle and clip it to what is visible
         val textOnly = cls.contains("TextView") && !id.contains("initials")
-        if (byId && !textOnly && h >= 0.25f * w && h < 0.8f * w) {
-            val atBottom = (r.top + r.bottom) / 2 > resources.displayMetrics.heightPixels / 2
-            val full = if (atBottom) Rect(r.left, r.top, r.right, r.top + w)
-                       else Rect(r.left, r.bottom - w, r.right, r.bottom)
-            return Item(maskFor(full), Rect(r))
+        if (byId && !textOnly) {
+            val geometry = AvatarGeometry.forPartiallyVisibleAvatar(
+                Box(r.left, r.top, r.right, r.bottom),
+                resources.displayMetrics.heightPixels
+            ) ?: return null
+            val full = geometry.mask
+            val clip = geometry.clip
+            return Item(
+                maskFor(Rect(full.left, full.top, full.right, full.bottom)),
+                Rect(clip.left, clip.top, clip.right, clip.bottom)
+            )
         }
         return null
     }
