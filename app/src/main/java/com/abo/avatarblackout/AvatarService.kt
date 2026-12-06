@@ -38,7 +38,7 @@ import java.util.Locale
 class AvatarService : AccessibilityService() {
 
     companion object {
-        private const val TAG = "AvatarBlackout"
+        private const val TAG = "Swizy"
         @Volatile var instance: AvatarService? = null
         private val TELEGRAM = setOf(
             "org.telegram.messenger", "org.telegram.messenger.web", "org.telegram.plus"
