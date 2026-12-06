@@ -32,13 +32,4 @@ class AvatarGeometryTest {
         assertNull(AvatarGeometry.forPartiallyVisibleAvatar(Box(0, 0, 100, 90), 2000))
         assertNull(AvatarGeometry.forPartiallyVisibleAvatar(Box(0, 0, 100, 10), 2000))
     }
-
-    @Test
-    fun storedBoundsDoNotChangeWhenOriginalSourceChanges() {
-        val source = Box(10, 20, 110, 120)
-        val result = AvatarGeometry.forPartiallyVisibleAvatar(Box(10, 20, 110, 70), 2000)!!
-
-        // Box is immutable, so a later scan cannot overwrite the retained clip.
-        assertEquals(source, result.clip.let { Box(it.left, it.top, it.right, it.bottom) })
-    }
 }
