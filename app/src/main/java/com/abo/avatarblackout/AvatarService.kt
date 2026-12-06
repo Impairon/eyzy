@@ -48,7 +48,6 @@ class AvatarService : AccessibilityService() {
         ) + TELEGRAM
         private const val LINKEDIN = "com.linkedin.android"
         // view-id fragments that mark a profile picture
-        private val AVATAR_ID = Regex("photo|avatar|picture|profile|portrait|headshot|actor_image|initials|group_image")
 
     }
 
