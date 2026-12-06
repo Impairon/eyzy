@@ -2102,16 +2102,12 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun hasLocationPermission(): Boolean =
-        checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
-            checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
     private fun updatePrayerTimes(useGps: Boolean, latitudeText: String, longitudeText: String) {
         if (useGps && !hasLocationPermission()) {
             requestPermissions(
-                arrayOf(
-                    Manifest.permission.ACCESS_FINE_LOCATION,
-                    Manifest.permission.ACCESS_COARSE_LOCATION
-                ),
+                arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION),
                 LOCATION_REQUEST
             )
             return
@@ -2499,7 +2495,12 @@ class MainActivity : FragmentActivity() {
         }.getOrDefault(emptyMap())
     }
 
-    private fun encode(value: Double) = URLEncoder.encode(value.toString(), "UTF-8")
+    // Prayer-time calculations do not need street-level precision. Keep the
+    // exact saved coordinates locally for Qibla/travel calculations, but send
+    // only an approximately 1 km location to the external prayer-time API.
+    private fun encode(value: Double) = URLEncoder.encode(
+        String.format(Locale.US, "%.2f", value), "UTF-8"
+    )
     private fun todayKey() = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
     private fun displayDate() = SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()).format(Date())
 
