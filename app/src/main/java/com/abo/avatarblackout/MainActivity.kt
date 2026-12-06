@@ -2164,7 +2164,7 @@ class MainActivity : FragmentActivity() {
                         val message = if (result.code == 429) {
                             "Prayer service is temporarily limiting requests. Try again shortly."
                         } else {
-                            "Prayer service error (\${result.code}). Cached times remain available."
+                            "Prayer service returned an error. Cached times remain available."
                         }
                         Toast.makeText(this, translate(message), Toast.LENGTH_LONG).show()
                     }
