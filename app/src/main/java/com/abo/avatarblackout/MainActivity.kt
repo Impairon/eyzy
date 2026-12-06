@@ -60,6 +60,8 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 
 class MainActivity : FragmentActivity() {
+    // The app requests approximate location only; GPS_PROVIDER requires fine permission.
+    private val locationProviders = listOf(LocationManager.NETWORK_PROVIDER)
     // Swizy's violet identity: deep plum surfaces keep the accent vivid without glare.
     private val purple = Color.rgb(139, 92, 246) // #8B5CF6
     private val backgroundColor = Color.rgb(17, 14, 27) // #110E1B
@@ -2167,7 +2169,7 @@ class MainActivity : FragmentActivity() {
     private fun requestCurrentLocation() {
         if (activeLocationListener != null) return
         val manager = getSystemService(LOCATION_SERVICE) as LocationManager
-        val providers = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+        val providers = locationProviders
             .filter { runCatching { manager.isProviderEnabled(it) }.getOrDefault(false) }
         if (providers.isEmpty()) {
             Toast.makeText(this, translate("Enable location services or enter coordinates."), Toast.LENGTH_LONG).show()
@@ -2216,7 +2218,7 @@ class MainActivity : FragmentActivity() {
         ) return
 
         val manager = getSystemService(LOCATION_SERVICE) as LocationManager
-        val providers = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+        val providers = locationProviders
             .filter { runCatching { manager.isProviderEnabled(it) }.getOrDefault(false) }
         if (providers.isEmpty()) return
 
@@ -2271,7 +2273,7 @@ class MainActivity : FragmentActivity() {
 
     private fun currentLocation(): Pair<Double, Double>? {
         val manager = getSystemService(LOCATION_SERVICE) as LocationManager
-        val providers = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+        val providers = locationProviders
         return providers.asSequence().mapNotNull { provider ->
             runCatching { manager.getLastKnownLocation(provider) }.getOrNull()
         }.maxByOrNull { it.time }?.let { it.latitude to it.longitude }
