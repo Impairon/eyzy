@@ -2288,6 +2288,9 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun currentLocation(): Pair<Double, Double>? {
+        if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            return null
+        }
         val manager = getSystemService(LOCATION_SERVICE) as LocationManager
         val providers = locationProviders
         return providers.asSequence().mapNotNull { provider ->
