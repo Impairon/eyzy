@@ -126,6 +126,8 @@ class AvatarService : AccessibilityService() {
         BitmapFactory.decodeResource(resources, R.drawable.swizy_logo_small)
     }
     private val scan = Runnable { doScan() }
+    // Reuse one bounds object per recursion depth instead of allocating one for every node.
+    private val scanBounds = Array(46) { Rect() }
     // safety net: rescan every second so a missed event or a dropped overlay recovers by itself
     private val tick = object : Runnable {
         override fun run() {
@@ -1005,8 +1007,13 @@ class AvatarService : AccessibilityService() {
             } else {
                 window.root
             } ?: return@runCatching null
-            val packageName = root.packageName?.toString() ?: return@runCatching null
-            packageName to root
+            val packageName = root.packageName?.toString()
+            if (packageName.isNullOrBlank()) {
+                recycleNode(root)
+                null
+            } else {
+                packageName to root
+            }
         }.getOrNull()
     }
 
@@ -1043,6 +1050,7 @@ class AvatarService : AccessibilityService() {
 
     private fun doScan() {
         lastScanAt = SystemClock.elapsedRealtime()
+        var rootToRecycle: AccessibilityNodeInfo? = null
         try {
             // The Quick Settings master switch is authoritative. Lifecycle callbacks and delayed
             // scans must never resurrect profile boxes or the floating paw while it is off.
@@ -1076,6 +1084,7 @@ class AvatarService : AccessibilityService() {
             // Prefer the actual top window. Use a recent event package only during the brief
             // transition where Android has not exposed a root yet.
             val foreground = foregroundWindow()
+            rootToRecycle = foreground?.second
             val topPackage = foreground?.first
             val hintAge = SystemClock.elapsedRealtime() - lastEventPackageAt
             val eventPackage = lastEventPackage.takeIf {
@@ -1188,13 +1197,21 @@ class AvatarService : AccessibilityService() {
             }
         } catch (e: Exception) {
             Log.w(TAG, "scan failed", e)
+        } finally {
+            rootToRecycle?.let(::recycleNode)
         }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun recycleNode(node: AccessibilityNodeInfo) {
+        if (Build.VERSION.SDK_INT < 33) node.recycle()
     }
 
     private fun walk(n: AccessibilityNodeInfo, sc: Scan, depth: Int) {
         if (depth > 45 || !n.isVisibleToUser) return
         if (n.className?.contains("EditText") == true) sc.hasInput = true
-        val bounds = Rect().also { n.getBoundsInScreen(it) }
+        val bounds = scanBounds[depth]
+        n.getBoundsInScreen(bounds)
         val cls = n.className?.toString() ?: ""
         avatarItem(n, bounds)?.let {
             sc.items.add(it)
@@ -1204,26 +1221,29 @@ class AvatarService : AccessibilityService() {
             cls.contains("ListView") || cls.contains("ScrollView")
         ) {
             if (sc.scrollRect == null || bounds.area() > sc.scrollRect!!.area()) {
-                sc.scrollRect = bounds
+                sc.scrollRect = Rect(bounds)
             }
         }
-        // Telegram draws avatars itself and exposes no avatar nodes, so we work from its list rows
-        val listClass = n.className?.toString().orEmpty()
-        // Telegram's own RecyclerListView is not an Android RecyclerView.
+        // Telegram draws avatars itself and exposes no avatar nodes, so we work from its list rows.
+        // Keep this depth's bounds stable while descendants reuse their own scratch rectangles.
         val telegramList = n.packageName?.toString() in TELEGRAM &&
-            (listClass.contains("RecyclerView") || listClass.contains("RecyclerListView"))
+            (cls.contains("RecyclerView") || cls.contains("RecyclerListView"))
         val listBounds = if (telegramList) bounds else null
         if (listBounds != null) {
             val cur = sc.listRect
-            if (cur == null || listBounds.area() > cur.area()) sc.listRect = listBounds
+            if (cur == null || listBounds.area() > cur.area()) sc.listRect = Rect(listBounds)
         }
         for (i in 0 until n.childCount) {
-            val c = n.getChild(i) ?: continue
-            if (listBounds != null) {
-                telegramRow(c, listBounds, sc.tgRows)
-                telegramMsgRow(c, sc.msgRows)
+            val child = n.getChild(i) ?: continue
+            try {
+                if (listBounds != null) {
+                    telegramRow(child, listBounds, sc.tgRows)
+                    telegramMsgRow(child, sc.msgRows)
+                }
+                walk(child, sc, depth + 1)
+            } finally {
+                recycleNode(child)
             }
-            walk(c, sc, depth + 1)
         }
     }
 
@@ -1296,9 +1316,13 @@ class AvatarService : AccessibilityService() {
         if (labels >= 2) return true
         for (i in 0 until node.childCount) {
             val child = node.getChild(i) ?: continue
-            if (hasContactRowContent(child, depth + 1)) return true
-            if (!child.text.isNullOrBlank()) labels++
-            if (labels >= 2) return true
+            try {
+                if (hasContactRowContent(child, depth + 1)) return true
+                if (!child.text.isNullOrBlank()) labels++
+                if (labels >= 2) return true
+            } finally {
+                recycleNode(child)
+            }
         }
         return false
     }
@@ -1324,37 +1348,41 @@ class AvatarService : AccessibilityService() {
         if (c.className?.toString() == "android.widget.CheckBox") {
             for (i in 0 until c.childCount) {
                 val child = c.getChild(i) ?: continue
-                if (child.className?.toString() != "android.view.View" ||
-                    !child.isVisibleToUser
-                ) continue
+                try {
+                    if (child.className?.toString() != "android.view.View" ||
+                        !child.isVisibleToUser
+                    ) continue
 
-                val avatar = Rect().also { child.getBoundsInScreen(it) }
-                val width = avatar.width()
-                val height = avatar.height()
-                val minAvatar = (32 * dp).toInt()
-                val maxAvatar = (56 * dp).toInt()
-                val leftInset = avatar.left - row.left
-                if (width !in minAvatar..maxAvatar ||
-                    leftInset !in (8 * dp).toInt()..(24 * dp).toInt() ||
-                    height <= 0
-                ) continue
+                    val avatar = Rect().also { child.getBoundsInScreen(it) }
+                    val width = avatar.width()
+                    val height = avatar.height()
+                    val minAvatar = (32 * dp).toInt()
+                    val maxAvatar = (56 * dp).toInt()
+                    val leftInset = avatar.left - row.left
+                    if (width !in minAvatar..maxAvatar ||
+                        leftInset !in (8 * dp).toInt()..(24 * dp).toInt() ||
+                        height <= 0
+                    ) continue
 
-                val fullAvatar = if (height.toFloat() / width >= 0.8f) {
-                    Rect(avatar)
-                } else {
-                    // A clipped top/bottom row still exposes the original avatar width.
-                    // Rebuild the missing part from the visible edge, then clip to the row.
-                    if (height.toFloat() / width < 0.25f) continue
-                    val clippedAtBottom = avatar.centerY() >
-                        resources.displayMetrics.heightPixels / 2
-                    if (clippedAtBottom) {
-                        Rect(avatar.left, avatar.top, avatar.right, avatar.top + width)
+                    val fullAvatar = if (height.toFloat() / width >= 0.8f) {
+                        Rect(avatar)
                     } else {
-                        Rect(avatar.left, avatar.bottom - width, avatar.right, avatar.bottom)
+                        // A clipped top/bottom row still exposes the original avatar width.
+                        // Rebuild the missing part from the visible edge, then clip to the row.
+                        if (height.toFloat() / width < 0.25f) continue
+                        val clippedAtBottom = avatar.centerY() >
+                            resources.displayMetrics.heightPixels / 2
+                        if (clippedAtBottom) {
+                            Rect(avatar.left, avatar.top, avatar.right, avatar.top + width)
+                        } else {
+                            Rect(avatar.left, avatar.bottom - width, avatar.right, avatar.bottom)
+                        }
                     }
+                    out.add(Item(maskFor(fullAvatar), visibleClip))
+                    return
+                } finally {
+                    recycleNode(child)
                 }
-                out.add(Item(maskFor(fullAvatar), visibleClip))
-                return
             }
         }
 
