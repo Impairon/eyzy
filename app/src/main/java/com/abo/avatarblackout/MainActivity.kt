@@ -81,6 +81,7 @@ class MainActivity : FragmentActivity() {
     private var prayerRequestInFlight = false
     private var prayerRequestId = 0L
     private var monthlyPrayerRequestId = 0L
+    private var monthlyPrayerRequestKey: String? = null
     private var prayerCountdownRunnable: Runnable? = null
     private var activeLocationListener: LocationListener? = null
     private var travelLocationListener: LocationListener? = null
@@ -1968,6 +1969,9 @@ class MainActivity : FragmentActivity() {
         qiblaAction.setOnClickListener { openPage(3) }
         content.addView(qiblaAction)
         val date = todayKey()
+        if (Prefs.prayerDate(this) != date) {
+            cachedTodayPrayerTimesFromMonth()?.let { Prefs.setPrayerCache(this, date, it.toString()) }
+        }
         val times = parsePrayerTimes(Prefs.prayerTimes(this))
         content.addView(nextPrayerCountdownCard(2))
         val timesCard = card("Today's prayer times") {
@@ -2009,7 +2013,7 @@ class MainActivity : FragmentActivity() {
             if (cachedLat != null && cachedLon != null) fetchMonthlyPrayerTimesFor(cachedLat, cachedLon)
         }
         content.addView(card("Location and updates") {
-            addText(it, "Prayer times are fetched once per day and cached for offline use.")
+            addText(it, "This month's timetable is saved on this device. After its first download, daily prayer times load offline without GPS. Internet is needed again when the month, location, or calculation method changes.")
             addText(it, "Travel mode checks your location while the app is open and refreshes after a move of about 20 km. It does not track you in the background.")
             val gps = Switch(this).apply {
                 text = "Use device location"
@@ -2085,7 +2089,21 @@ class MainActivity : FragmentActivity() {
             }
             it.addView(refresh)
         })
-        if (Prefs.prayerDate(this) != date) updatePrayerTimes(Prefs.useGps(this), Prefs.latitude(this), Prefs.longitude(this))
+        if (Prefs.prayerDate(this) != date) {
+            val cachedLat = Prefs.latitude(this).toDoubleOrNull()
+            val cachedLon = Prefs.longitude(this).toDoubleOrNull()
+            if (cachedLat != null && cachedLon != null) {
+                // Prefer the saved coordinates. A daily date rollover must not force a GPS fix.
+                if (Prefs.prayerMonth(this) != currentMonthCacheKey()) {
+                    fetchMonthlyPrayerTimesFor(cachedLat, cachedLon)
+                } else {
+                    fetchPrayerTimesFor(cachedLat, cachedLon)
+                }
+            } else {
+                // GPS is only needed for the initial location, or when the user requests it.
+                updatePrayerTimes(Prefs.useGps(this), Prefs.latitude(this), Prefs.longitude(this))
+            }
+        }
         if (Prefs.travelMode(this) && Prefs.useGps(this)) {
             maybeRefreshForTravel()
             startTravelLocationUpdates()
@@ -2127,7 +2145,12 @@ class MainActivity : FragmentActivity() {
         fetchPrayerTimesFor(coordinates.first, coordinates.second)
     }
 
-    private fun fetchPrayerTimesFor(latitude: Double, longitude: Double, force: Boolean = false) {
+    private fun fetchPrayerTimesFor(
+        latitude: Double,
+        longitude: Double,
+        force: Boolean = false,
+        fetchMonthlyAfter: Boolean = true
+    ) {
         if (prayerRequestInFlight && !force) return
         if (force) {
             prayerRequestId++
@@ -2147,7 +2170,7 @@ class MainActivity : FragmentActivity() {
                 if (result != null) {
                     Prefs.setCoordinates(this, latitude.toString(), longitude.toString())
                     Prefs.setPrayerCache(this, todayKey(), result.toString())
-                    fetchMonthlyPrayerTimesFor(latitude, longitude)
+                    if (fetchMonthlyAfter) fetchMonthlyPrayerTimesFor(latitude, longitude)
                     // A background response should never pull the user away from another page.
                     if (currentPage == 2) showPrayers()
                     Toast.makeText(this, translate("Prayer times updated"), Toast.LENGTH_SHORT).show()
@@ -2341,9 +2364,32 @@ class MainActivity : FragmentActivity() {
         }.getOrDefault(emptyList())
     }
 
+    private fun cachedTodayPrayerTimesFromMonth(): JSONObject? {
+        if (Prefs.prayerMonth(this) != currentMonthCacheKey()) return null
+        val today = SimpleDateFormat("dd-MM-yyyy", Locale.US).format(Date())
+        return runCatching {
+            val data = org.json.JSONArray(Prefs.prayerMonthTimes(this))
+            for (index in 0 until data.length()) {
+                val day = data.optJSONObject(index) ?: continue
+                val gregorian = day.optJSONObject("date")?.optJSONObject("gregorian")
+                if (gregorian?.optString("date") != today) continue
+                val timings = day.optJSONObject("timings") ?: return@runCatching null
+                val cached = JSONObject()
+                prayerLabels.keys.forEach { name ->
+                    val raw = timings.optString(name).substringBefore(" ").take(5)
+                    if (raw.matches(Regex("\\d{2}:\\d{2}"))) cached.put(name, raw)
+                }
+                val required = listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha")
+                return@runCatching cached.takeIf { required.all(it::has) }
+            }
+            null
+        }.getOrNull()
+    }
+
     private fun fetchMonthlyPrayerTimesFor(latitude: Double, longitude: Double) {
         val cacheKey = currentMonthCacheKey()
-        if (Prefs.prayerMonth(this) == cacheKey) return
+        if (Prefs.prayerMonth(this) == cacheKey || monthlyPrayerRequestKey == cacheKey) return
+        monthlyPrayerRequestKey = cacheKey
         val requestId = ++monthlyPrayerRequestId
         val year = SimpleDateFormat("yyyy", Locale.US).format(Date())
         val month = SimpleDateFormat("M", Locale.US).format(Date())
@@ -2352,10 +2398,22 @@ class MainActivity : FragmentActivity() {
         thread(name = "prayer-month-update") {
             val result = fetchMonthlyPrayerTimes(latitude, longitude, year, month, method, school)
             runOnUiThread {
-                if (requestId != monthlyPrayerRequestId || isFinishing || isDestroyed) return@runOnUiThread
+                if (requestId != monthlyPrayerRequestId) {
+                    if (monthlyPrayerRequestKey == cacheKey) monthlyPrayerRequestKey = null
+                    return@runOnUiThread
+                }
+                monthlyPrayerRequestKey = null
+                if (isFinishing || isDestroyed) return@runOnUiThread
                 if (result != null) {
                     Prefs.setPrayerMonthCache(this, cacheKey, result.toString())
+                    cachedTodayPrayerTimesFromMonth()?.let {
+                        Prefs.setPrayerCache(this, todayKey(), it.toString())
+                    }
                     if (currentPage == 2) showPrayers()
+                } else if (Prefs.prayerDate(this) != todayKey()) {
+                    // The monthly endpoint may be unavailable; still refresh using saved
+                    // coordinates, without asking Android for another location fix.
+                    fetchPrayerTimesFor(latitude, longitude, fetchMonthlyAfter = false)
                 }
             }
         }
