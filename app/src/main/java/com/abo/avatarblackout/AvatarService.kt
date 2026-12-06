@@ -1268,7 +1268,7 @@ class AvatarService : AccessibilityService() {
             val atBottom = (r.top + r.bottom) / 2 > resources.displayMetrics.heightPixels / 2
             val full = if (atBottom) Rect(r.left, r.top, r.right, r.top + w)
                        else Rect(r.left, r.bottom - w, r.right, r.bottom)
-            return Item(maskFor(full), r)
+            return Item(maskFor(full), Rect(r))
         }
         return null
     }
@@ -1491,6 +1491,8 @@ class AvatarService : AccessibilityService() {
         private val selectionRect = RectF()
         private var dynamicMask = false
         private var showPrivacyIndicator = false
+        private var styleColor = Color.BLACK
+        private var styleAlpha = 255
         private var locationDirty = true
         private var items: List<Item> = emptyList()
         private var selection = false
@@ -1501,14 +1503,18 @@ class AvatarService : AccessibilityService() {
 
         fun setItems(i: List<Item>) { items = i; invalidate() }
         fun setStyle(dynamic: Boolean, showIndicator: Boolean, color: Int, alpha: Int) {
+            val normalizedAlpha = alpha.coerceIn(0, 255)
             val changed = dynamicMask != dynamic ||
                 showPrivacyIndicator != showIndicator ||
-                paint.color != color || paint.alpha != alpha
+                styleColor != color || styleAlpha != normalizedAlpha
+            if (!changed) return
             dynamicMask = dynamic
             showPrivacyIndicator = showIndicator
+            styleColor = color
+            styleAlpha = normalizedAlpha
             paint.color = color
-            paint.alpha = alpha.coerceIn(0, 255)
-            if (changed) invalidate()
+            paint.alpha = normalizedAlpha
+            invalidate()
         }
         override fun onAttachedToWindow() {
             super.onAttachedToWindow()
