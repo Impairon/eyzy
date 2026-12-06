@@ -110,7 +110,7 @@ object UiText {
         "Updating prayer times…" to "جارٍ تحديث مواقيت الصلاة…", "Prayer times updated" to "تم تحديث مواقيت الصلاة",
         "Could not update. Cached times remain available." to "تعذّر التحديث. لا تزال المواقيت المحفوظة متاحة.",
         "Prayer service is temporarily limiting requests. Try again shortly." to "خدمة مواقيت الصلاة تحدّ من الطلبات مؤقتًا. حاول مجددًا بعد قليل.",
-        "Prayer service error (%1\$d). Cached times remain available." to "حدث خطأ في خدمة مواقيت الصلاة (%1\$d). لا تزال المواقيت المحفوظة متاحة.",
+        "Prayer service returned an error. Cached times remain available." to "حدث خطأ في خدمة مواقيت الصلاة. لا تزال المواقيت المحفوظة متاحة.",
         "No internet connection. Cached times remain available." to "لا يوجد اتصال بالإنترنت. لا تزال المواقيت المحفوظة متاحة.",
         "Prayer service returned invalid data. Cached times remain available." to "أعادت خدمة مواقيت الصلاة بيانات غير صالحة. لا تزال المواقيت المحفوظة متاحة.",
         "Enable location services or enter coordinates." to "فعّل خدمات الموقع أو أدخل الإحداثيات يدويًا.",
