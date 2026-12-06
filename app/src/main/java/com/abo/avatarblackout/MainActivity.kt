@@ -43,13 +43,9 @@ import android.view.MotionEvent
 import android.view.animation.TranslateAnimation
 import android.widget.*
 import org.json.JSONObject
-import java.io.BufferedReader
 import java.io.OutputStreamWriter
 import java.io.InputStreamReader
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
-import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -2473,12 +2469,6 @@ class MainActivity : FragmentActivity() {
         }.getOrDefault(emptyMap())
     }
 
-    // Prayer-time calculations do not need street-level precision. Keep the
-    // exact saved coordinates locally for Qibla/travel calculations, but send
-    // only an approximately 1 km location to the external prayer-time API.
-    private fun encode(value: Double) = URLEncoder.encode(
-        String.format(Locale.US, "%.2f", value), "UTF-8"
-    )
     private fun todayKey() = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
     private fun displayDate() = SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()).format(Date())
 
