@@ -1047,6 +1047,7 @@ class AvatarService : AccessibilityService() {
             // The Quick Settings master switch is authoritative. Lifecycle callbacks and delayed
             // scans must never resurrect profile boxes or the floating paw while it is off.
             if (!Prefs.isEnabled(this)) {
+                overlay?.setStyle(false, false, Color.BLACK, 255)
                 lastRenderKey = "empty"
                 overlay?.setItems(emptyList())
                 manualSessionActive = false
@@ -1060,6 +1061,18 @@ class AvatarService : AccessibilityService() {
                 return
             }
             ensureOverlay()
+            val maskMode = Prefs.maskMode(this)
+            val overlayColor = when (Prefs.boxColor(this)) {
+                Prefs.BoxColor.BLACK -> Color.BLACK
+                Prefs.BoxColor.PURPLE -> Color.rgb(139, 92, 246)
+                Prefs.BoxColor.WHITE -> Color.WHITE
+            }
+            overlay?.setStyle(
+                maskMode == Prefs.MaskMode.DYNAMIC,
+                Prefs.privacyIndicator(this),
+                overlayColor,
+                Prefs.boxOpacity(this) * 255 / 100
+            )
             // Prefer the actual top window. Use a recent event package only during the brief
             // transition where Android has not exposed a root yet.
             val foreground = foregroundWindow()
@@ -1107,7 +1120,6 @@ class AvatarService : AccessibilityService() {
                 }
             }
             val manualVisible = Prefs.manualHideVisible(this)
-            val maskMode = Prefs.maskMode(this)
             val isTarget = activePackage in TARGETS
             // Short-circuit: no profile, no manual boxes, not a target app → nothing to draw
             if (!hasActiveProfile &&
@@ -1447,6 +1459,11 @@ class AvatarService : AccessibilityService() {
             textSize = dp(16).toFloat()
         }
         private val indicatorPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val ovalRect = RectF()
+        private val selectionRect = RectF()
+        private var dynamicMask = false
+        private var showPrivacyIndicator = false
+        private var locationDirty = true
         private var items: List<Item> = emptyList()
         private var selection = false
         private var moveMode = false
@@ -1455,6 +1472,28 @@ class AvatarService : AccessibilityService() {
         private val loc = IntArray(2)
 
         fun setItems(i: List<Item>) { items = i; invalidate() }
+        fun setStyle(dynamic: Boolean, showIndicator: Boolean, color: Int, alpha: Int) {
+            val changed = dynamicMask != dynamic ||
+                showPrivacyIndicator != showIndicator ||
+                paint.color != color || paint.alpha != alpha
+            dynamicMask = dynamic
+            showPrivacyIndicator = showIndicator
+            paint.color = color
+            paint.alpha = alpha.coerceIn(0, 255)
+            if (changed) invalidate()
+        }
+        override fun onAttachedToWindow() {
+            super.onAttachedToWindow()
+            locationDirty = true
+        }
+        override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+            super.onSizeChanged(w, h, oldw, oldh)
+            locationDirty = true
+        }
+        override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+            super.onLayout(changed, left, top, right, bottom)
+            if (changed) locationDirty = true
+        }
         fun setSelectionMode(enabled: Boolean) {
             selection = enabled
             selectionEnd = null
@@ -1598,16 +1637,10 @@ class AvatarService : AccessibilityService() {
         }
 
         override fun onDraw(canvas: Canvas) {
-            val dynamicMask = Prefs.maskMode(context) == Prefs.MaskMode.DYNAMIC
-            val showPrivacyIndicator =
-                Prefs.isEnabled(context) && Prefs.privacyIndicator(context)
-            paint.color = when (Prefs.boxColor(context)) {
-                Prefs.BoxColor.BLACK -> Color.BLACK
-                Prefs.BoxColor.PURPLE -> Color.rgb(139, 92, 246)
-                Prefs.BoxColor.WHITE -> Color.WHITE
+            if (locationDirty) {
+                getLocationOnScreen(loc)
+                locationDirty = false
             }
-            paint.alpha = (Prefs.boxOpacity(context) * 255 / 100).coerceIn(0, 255)
-            getLocationOnScreen(loc)
             val dx = loc[0]; val dy = loc[1]
             val editableDisplay = if (movingAreaIndex >= 0 || resizingAreaIndex >= 0) {
                 editableDisplayRects()
@@ -1634,7 +1667,8 @@ class AvatarService : AccessibilityService() {
                         val right = (rect.right - dx).toFloat()
                         val bottom = (rect.bottom - dy).toFloat()
                         if (!item.forceRect && dynamicMask) {
-                            canvas.drawOval(RectF(left, top, right, bottom), paint)
+                            ovalRect.set(left, top, right, bottom)
+                            canvas.drawOval(ovalRect, paint)
                         } else {
                             canvas.drawRect(left, top, right, bottom, paint)
                         }
@@ -1673,8 +1707,7 @@ class AvatarService : AccessibilityService() {
             if (resizeMode) {
                 val activeIndex = resizingAreaIndex
                 val activePreview = resizingPreview
-                editableRects().forEachIndexed { index, area ->
-                    val displayedArea = manualDisplayRect(area)
+                editableDisplay.forEachIndexed { index, displayedArea ->
                     val handleArea = if (index == activeIndex && activePreview != null) {
                         manualDisplayRect(activePreview)
                     } else {
@@ -1698,13 +1731,13 @@ class AvatarService : AccessibilityService() {
                 if (start != null && end != null) {
                     val localDx = dx.toFloat()
                     val localDy = dy.toFloat()
-                    val r = RectF(
+                    selectionRect.set(
                         minOf(start.first, end.first) - localDx,
                         minOf(start.second, end.second) - localDy,
                         maxOf(start.first, end.first) - localDx,
                         maxOf(start.second, end.second) - localDy
                     )
-                    canvas.drawRect(r, guidePaint)
+                    canvas.drawRect(selectionRect, guidePaint)
                 }
                 canvas.drawText(menuLabel("Drag over the area to hide"), dp(16).toFloat(), dp(48).toFloat(), textPaint)
             }
