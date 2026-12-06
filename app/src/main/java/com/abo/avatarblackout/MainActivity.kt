@@ -2380,7 +2380,7 @@ class MainActivity : FragmentActivity() {
                     if (raw.matches(Regex("\\d{2}:\\d{2}"))) cached.put(name, raw)
                 }
                 val required = listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha")
-                return@runCatching cached.takeIf { required.all(it::has) }
+                return@runCatching cached.takeIf { values -> required.all { values.has(it) } }
             }
             null
         }.getOrNull()
@@ -2406,8 +2406,13 @@ class MainActivity : FragmentActivity() {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 if (result != null) {
                     Prefs.setPrayerMonthCache(this, cacheKey, result.toString())
-                    cachedTodayPrayerTimesFromMonth()?.let {
-                        Prefs.setPrayerCache(this, todayKey(), it.toString())
+                    val todayTimes = cachedTodayPrayerTimesFromMonth()
+                    if (todayTimes != null) {
+                        Prefs.setPrayerCache(this, todayKey(), todayTimes.toString())
+                    } else if (Prefs.prayerDate(this) != todayKey()) {
+                        // Keep the daily schedule available even if the monthly response
+                        // uses an unexpected date format or omits today's entry.
+                        fetchPrayerTimesFor(latitude, longitude, fetchMonthlyAfter = false)
                     }
                     if (currentPage == 2) showPrayers()
                 } else if (Prefs.prayerDate(this) != todayKey()) {
