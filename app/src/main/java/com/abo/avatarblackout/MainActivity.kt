@@ -186,7 +186,6 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         instance = this
-        installCrashLogger()
         currentPage = savedInstanceState?.getInt(STATE_PAGE, 0)?.coerceIn(0, 4) ?: 0
         savedScrollY = savedInstanceState?.getInt(STATE_SCROLL_Y, 0)?.coerceAtLeast(0) ?: 0
         window.statusBarColor = backgroundColor
@@ -684,18 +683,6 @@ class MainActivity : FragmentActivity() {
             }
         }
         return super.dispatchTouchEvent(event)
-    }
-
-    private fun installCrashLogger() {
-        val previous = Thread.getDefaultUncaughtExceptionHandler()
-        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
-            runCatching {
-                File(filesDir, "swizy-crash.log").appendText(
-                    "${Date()} ${thread.name}\n${error.stackTraceToString()}\n"
-                )
-            }
-            previous?.uncaughtException(thread, error)
-        }
     }
 
     private class SwipeFrameLayout(
