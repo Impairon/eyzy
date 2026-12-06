@@ -1883,10 +1883,11 @@ class MainActivity : FragmentActivity() {
 
     private fun vibrateSibhaCompletion() {
         runCatching {
-            val effect = VibrationEffect.createOneShot(140, VibrationEffect.DEFAULT_AMPLITUDE)
             if (Build.VERSION.SDK_INT >= 31) {
+                val effect = VibrationEffect.createOneShot(140, VibrationEffect.DEFAULT_AMPLITUDE)
                 getSystemService(VibratorManager::class.java).defaultVibrator.vibrate(effect)
             } else if (Build.VERSION.SDK_INT >= 26) {
+                val effect = VibrationEffect.createOneShot(140, VibrationEffect.DEFAULT_AMPLITUDE)
                 getSystemService(Vibrator::class.java).vibrate(effect)
             } else {
                 @Suppress("DEPRECATION")
@@ -1908,10 +1909,11 @@ class MainActivity : FragmentActivity() {
         }
         if (vibrate) {
             runCatching {
-                val effect = VibrationEffect.createOneShot(60, VibrationEffect.DEFAULT_AMPLITUDE)
                 if (Build.VERSION.SDK_INT >= 31) {
+                    val effect = VibrationEffect.createOneShot(60, VibrationEffect.DEFAULT_AMPLITUDE)
                     getSystemService(VibratorManager::class.java).defaultVibrator.vibrate(effect)
                 } else if (Build.VERSION.SDK_INT >= 26) {
+                    val effect = VibrationEffect.createOneShot(60, VibrationEffect.DEFAULT_AMPLITUDE)
                     getSystemService(Vibrator::class.java).vibrate(effect)
                 } else {
                     @Suppress("DEPRECATION")
