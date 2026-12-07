@@ -47,7 +47,7 @@
     <string name="ui_text_044" formatted="false">تصفير العدّاد؟</string>
     <string name="ui_text_045" formatted="false">منطقة كبيرة للتسبيح بيد واحدة</string>
     <string name="ui_text_046" formatted="false">سيتم مسح العدد الحالي.</string>
-    <string name="ui_text_047" formatted="false">تقدّم الدورة: %1\\$d / ٣٣</string>
+    <string name="ui_text_047" formatted="false">تقدّم الدورة: %1$d / ٣٣</string>
     <string name="ui_text_048" formatted="false">اتجاه القبلة</string>
     <string name="ui_text_049" formatted="false">وجّه هاتفك لمعرفة اتجاه الكعبة المشرفة.</string>
     <string name="ui_text_050" formatted="false">فعّل سويزي من إعدادات إمكانية الوصول في أندرويد أولًا.</string>
