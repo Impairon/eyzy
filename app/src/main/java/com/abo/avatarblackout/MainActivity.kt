@@ -415,22 +415,6 @@ class MainActivity : FragmentActivity() {
         return super.dispatchTouchEvent(event)
     }
 
-                override fun onAnimationStart(animation: android.view.animation.Animation?) = Unit
-                override fun onAnimationRepeat(animation: android.view.animation.Animation?) = Unit
-                override fun onAnimationEnd(animation: android.view.animation.Animation?) {
-                    menu.visibility = View.GONE
-                    menu.clearAnimation()
-                }
-            })
-            menu.startAnimation(out)
-        } else {
-            menu.visibility = View.VISIBLE
-            menu.translationX = -menu.width.toFloat()
-            menu.animate().translationX(0f).setDuration(220)
-                .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
-        }
-    }
-
     internal fun vibrateSibhaCompletion() {
         runCatching {
             if (Build.VERSION.SDK_INT >= 31) {
@@ -483,6 +467,8 @@ class MainActivity : FragmentActivity() {
             }
         }
     }
+
+    internal fun resetCompassSamples() = accelMagListener.resetSamples()
 
     companion object {
         @Volatile var instance: MainActivity? = null

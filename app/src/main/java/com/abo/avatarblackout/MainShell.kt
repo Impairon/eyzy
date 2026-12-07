@@ -193,7 +193,7 @@ internal fun MainActivity.openPage(
         // Re-register on every Qibla entry so Android restarts the sensor
         // stream and we wait for fresh readings instead of reusing stale state.
         unregisterSensors()
-        accelMagListener.resetSamples()
+        resetCompassSamples()
         registerSensors()
     }
     menu.visibility = View.GONE
@@ -236,3 +236,18 @@ internal fun MainActivity.toggleMenu() {
         }
 
         out.setAnimationListener(object : android.view.animation.Animation.AnimationListener {
+            override fun onAnimationStart(animation: android.view.animation.Animation?) = Unit
+            override fun onAnimationRepeat(animation: android.view.animation.Animation?) = Unit
+            override fun onAnimationEnd(animation: android.view.animation.Animation?) {
+                menu.visibility = View.GONE
+                menu.clearAnimation()
+            }
+        })
+        menu.startAnimation(out)
+    } else {
+        menu.visibility = View.VISIBLE
+        menu.translationX = -menu.width.toFloat()
+        menu.animate().translationX(0f).setDuration(220)
+            .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+    }
+}

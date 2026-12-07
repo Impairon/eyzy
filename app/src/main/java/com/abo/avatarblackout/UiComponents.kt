@@ -150,7 +150,7 @@ internal fun MainActivity.styledSpinner() = Spinner(this).apply {
 
 internal fun MainActivity.optionAdapter(values: Array<String>) =
     object : ArrayAdapter<String>(this, 0, values) {
-        internal fun row(position: Int) = TextView(this@row).apply {
+        private fun row(position: Int) = TextView(this@optionAdapter).apply {
             text = translate(values[position])
             textSize = 15f
             setTextColor(Color.WHITE)
