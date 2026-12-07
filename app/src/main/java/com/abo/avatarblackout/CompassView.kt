@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Typeface
 import android.hardware.SensorManager
+import android.os.SystemClock
 import android.view.View
 import kotlin.math.abs
 import kotlin.math.cos
@@ -16,6 +17,8 @@ import kotlin.math.sin
     c: android.content.Context,
     private val dp: (Int) -> Int,
     private val currentAppLanguage: () -> String,
+    private val measuredMagneticField: () -> Float?,
+    private val expectedMagneticField: () -> Float?,
     purple: Int,
     secondary: Int,
     border: Int,
@@ -104,8 +107,8 @@ import kotlin.math.sin
                 !hasLiveHeading ->
                     "Finding compass direction…"
                 magneticFieldDisturbed -> {
-                    val measured = measuredMagneticFieldUt?.toInt()
-                    val expected = expectedMagneticFieldUt?.toInt()
+                    val measured = measuredMagneticField()?.toInt()
+                    val expected = expectedMagneticField()?.toInt()
                     if (measured != null && expected != null) {
                         "Magnetic interference suspected ($measured µT; expected about $expected µT). Move away from your laptop or metal."
                     } else {

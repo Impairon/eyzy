@@ -1174,7 +1174,7 @@ class MainActivity : FragmentActivity() {
                 trueBearing, geo.declination.toDouble()
             ).toFloat()
 
-            val compass = CompassView(this, ::dp, ::currentAppLanguage, purple, secondary, border, panel, panelRaised).apply {
+            val compass = CompassView(this, ::dp, ::currentAppLanguage, { measuredMagneticFieldUt }, { expectedMagneticFieldUt }, purple, secondary, border, panel, panelRaised).apply {
                 setQiblaBearing(magneticBearing)
                 setHeading(
                     compassAzimuth, compassTilt, compassAccuracy, magneticFieldDisturbed,
