@@ -70,6 +70,6 @@ class BlackoutTile : TileService() {
         val selected = language?.takeIf { it.isNotBlank() }
             ?: getSharedPreferences("avb", MODE_PRIVATE).getString("app_language", "ar")
             ?: "ar"
-        return UiText.translate(value, selected)
+        return UiText.translate(value, selected, this)
     }
 }

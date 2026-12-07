@@ -55,7 +55,7 @@ object UiText {
         "Reset count?" to R.string.ui_text_044,
         "Large one-handed Sibha counting area" to R.string.ui_text_045,
         "This will clear the current count." to R.string.ui_text_046,
-        "Cycle progress: %1\\$d / 33" to R.string.ui_text_047,
+        "Cycle progress: %1\$d / 33" to R.string.ui_text_047,
         "Qibla finder" to R.string.ui_text_048,
         "Point your phone to find the direction of the Kaaba in Mecca." to R.string.ui_text_049,
         "Enable Swizy in Android Accessibility settings first." to R.string.ui_text_050,
