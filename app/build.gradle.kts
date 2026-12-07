@@ -2,6 +2,26 @@ plugins {
     id("com.android.application")
 }
 
+val tagVersionName = providers.environmentVariable("GITHUB_REF_NAME").orNull
+    ?.removePrefix("v")
+    ?.takeIf { Regex("""^\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}$""").matches(it) }
+val tagVersionParts = tagVersionName?.split(".")?.mapNotNull(String::toIntOrNull)
+    ?.takeIf { parts -> parts.size == 3 && parts.all { it in 0..999 } }
+val tagVersionCode = tagVersionParts?.let { (major, minor, patch) ->
+    (major.toLong() * 1_000_000L + minor * 1_000L + patch)
+        .takeIf { it in 1L..2_100_000_000L }
+}?.toInt()
+val buildVersionName = providers.environmentVariable("ANDROID_VERSION_NAME").orNull
+    ?: tagVersionName
+    ?: "1.7.0"
+val buildVersionCode = providers.environmentVariable("ANDROID_VERSION_CODE").orNull
+    ?.toIntOrNull()
+    ?: tagVersionCode
+    ?: 3
+require(buildVersionCode in 1..2_100_000_000) {
+    "ANDROID_VERSION_CODE must be between 1 and 2,100,000,000"
+}
+
 android {
     namespace = "com.abo.avatarblackout"
     compileSdk {
@@ -13,8 +33,8 @@ android {
         applicationId = "com.abo.avatarblackout"
         minSdk = 24
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.7.0"
+        versionCode = buildVersionCode
+        versionName = buildVersionName
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
