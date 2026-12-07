@@ -1830,6 +1830,19 @@ class AvatarService : AccessibilityService() {
         private var pendingDragX = 0
         private var pendingDragY = 0
         private var dragFrameScheduled = false
+        private var exportTreeLongPressTriggered = false
+        private val exportTreeLongPress = Runnable {
+            if (!menu && !dragging && isAttachedToWindow) {
+                exportTreeLongPressTriggered = true
+                val output = this@AvatarService.exportAccessibilityTree()
+                val message = if (output != null) {
+                    "Accessibility tree saved"
+                } else {
+                    "Could not capture accessibility tree"
+                }
+                Toast.makeText(this@AvatarService, menuLabel(message), Toast.LENGTH_LONG).show()
+            }
+        }
         private val dragFrame = Runnable {
             dragFrameScheduled = false
             if (!dragging || menu || !isAttachedToWindow) return@Runnable
@@ -2078,6 +2091,9 @@ class AvatarService : AccessibilityService() {
                     pendingDragX = start.x
                     pendingDragY = start.y
                     dragging = false
+                    exportTreeLongPressTriggered = false
+                    removeCallbacks(exportTreeLongPress)
+                    if (!menu) postDelayed(exportTreeLongPress, 700)
                     return true
                 }
                 MotionEvent.ACTION_MOVE -> {
@@ -2086,6 +2102,7 @@ class AvatarService : AccessibilityService() {
                         val totalDx = event.rawX - touchStartX
                         val totalDy = event.rawY - touchStartY
                         if (kotlin.math.hypot(totalDx.toDouble(), totalDy.toDouble()) > dp(4)) {
+                            removeCallbacks(exportTreeLongPress)
                             if (!dragging) showCloseTarget()
                             dragging = true
                         }
@@ -2102,6 +2119,11 @@ class AvatarService : AccessibilityService() {
                     return true
                 }
                 MotionEvent.ACTION_UP -> {
+                    removeCallbacks(exportTreeLongPress)
+                    if (exportTreeLongPressTriggered) {
+                        exportTreeLongPressTriggered = false
+                        return true
+                    }
                     if (dragging && !menu) {
                         pendingDragX = (controlStartX + event.rawX - touchStartX).toInt().coerceIn(
                             0, (resources.displayMetrics.widthPixels - width).coerceAtLeast(0)
@@ -2184,6 +2206,8 @@ class AvatarService : AccessibilityService() {
                     return true
                 }
                 MotionEvent.ACTION_CANCEL -> {
+                    removeCallbacks(exportTreeLongPress)
+                    exportTreeLongPressTriggered = false
                     if (temporaryRevealActive) endTemporaryReveal()
                     pressedMenuIndex = -1
                     if (dragging) {
