@@ -60,7 +60,7 @@ internal fun AvatarService.foregroundWindow(): Pair<String, AccessibilityNodeInf
     }.getOrNull()
 }
 
-private val relevanceCache = HashMap<String, Boolean>()
+internal val relevanceCache = HashMap<String, Boolean>()
 
 internal fun AvatarService.isRelevantPackage(packageName: String): Boolean =
     relevanceCache.getOrPut(packageName) {
@@ -236,3 +236,4 @@ internal fun AvatarService.scanNow(): Boolean {
 @Suppress("DEPRECATION")
 internal fun AvatarService.recycleNode(node: AccessibilityNodeInfo) {
     if (Build.VERSION.SDK_INT < 33) node.recycle()
+}

@@ -36,7 +36,7 @@ import java.util.Locale
 class AvatarService : AccessibilityService(), ProfileEditorHost {
 
     companion object {
-        private const val TAG = "Swizy"
+        internal const val TAG = "Swizy"
         @Volatile var instance: AvatarService? = null
         private val TELEGRAM = setOf(
             "org.telegram.messenger", "org.telegram.messenger.web", "org.telegram.plus"
@@ -58,7 +58,7 @@ class AvatarService : AccessibilityService(), ProfileEditorHost {
     private var control: ControlView? = null
     private var closeTarget: CloseTargetView? = null
     override var manualSessionActive = false
-        private set
+        internal set
     override var temporaryRevealActive = false
         private set
     private val temporaryRevealTimeout = Runnable { endTemporaryReveal() }
@@ -90,7 +90,7 @@ class AvatarService : AccessibilityService(), ProfileEditorHost {
     internal val profileCaptureRects: MutableList<Rect> get() = profileEditor.rects
     private val profileCreationNew: Boolean get() = profileEditor.isNew
     override var activePackage = ""
-        private set
+        internal set
     internal var lastEventPackage = ""
     internal var lastEventPackageAt = 0L
     internal var cachedProfileRects: List<Rect>? = null
@@ -457,6 +457,5 @@ override fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
     }
 
     override fun doScan(): Boolean = scanNow()
-    }
 
 }
