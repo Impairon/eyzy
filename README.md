@@ -53,12 +53,22 @@ it to the bottom close target to dismiss the current control session.
 
 ## Build
 
-The project uses Gradle and JDK 17. Build a debug APK with:
+The project uses Gradle 9.6, Android Gradle Plugin 9.4.1, Android SDK 36.1,
+and JDK 17. Run the same checks used by CI:
 
 ```sh
 ./gradlew testDebugUnitTest
+./gradlew lintDebug
 ./gradlew assembleDebug
+./gradlew assembleRelease
 ```
 
-The app's artwork is stored as two source images in the repository root and
-optimized Android drawable resources are generated during the build.
+The debug APK is unsigned and can be installed for testing. CI also builds an
+unsigned release APK to verify the release variant. For a signed release APK
+and Android App Bundle, configure the four GitHub Actions signing secrets
+described in [RELEASING.md](RELEASING.md), then run the Android release
+workflow or push a version tag such as `v1.7.0`.
+
+The original artwork sources remain in the repository root. The app uses
+pre-generated static drawable resources under
+`app/src/main/res/drawable-nodpi/`; no image-processing build task is needed.
