@@ -38,7 +38,8 @@ class ScrubXmlTests(unittest.TestCase):
             with open(input_path, "w", encoding="utf-8") as handle:
                 handle.write(source)
             scrub_xml.main(input_path, output_path)
-            with open(output_path, "rb") as output_file:\n        raw = output_file.read()
+            with open(output_path, "rb") as output_file:
+        raw = output_file.read()
             decoded = raw.decode("ascii")
             document = json.loads(decoded)
 
