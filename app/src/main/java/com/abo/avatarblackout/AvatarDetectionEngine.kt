@@ -21,6 +21,7 @@ object AvatarDetectionEngine{
    classify(n.pkg,n.viewId,n.className,Box(n.bounds.left,n.bounds.top,n.bounds.right,n.bounds.bottom),density,screenHeight)?.let(found::add)
    n.children.forEach(::visit)
   }
-  visit(StructureSanitizer.sanitize(root));return found.distinctBy{it.mask}
+  // Preserve repeated visible rows in live scans; collapsing is export-only.
+  visit(StructureSanitizer.sanitize(root, collapseIdenticalSiblings = false));return found.distinctBy{it.mask}
  }
 }
