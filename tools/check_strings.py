@@ -6,7 +6,7 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 ui_text = (root / "app/src/main/java/com/abo/avatarblackout/UiText.kt").read_text(encoding="utf-8")
-required = set(re.findall(r"R\\.string\\.(ui_text_\\d+)", ui_text))
+required = set(re.findall(r"R[.]string[.](ui_text_[0-9]+)", ui_text))
 
 def names(path):
     document = ET.parse(path).getroot()
