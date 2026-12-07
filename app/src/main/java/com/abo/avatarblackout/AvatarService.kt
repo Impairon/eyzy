@@ -209,6 +209,7 @@ class AvatarService : AccessibilityService(), ProfileEditorHost {
 
     override fun onAccessibilityEvent(e: AccessibilityEvent?) {
         if (!Prefs.isEnabled(this)) return
+        if (BuildConfig.DEBUG) ScanStats.onEvent(e?.eventType ?: -1)
         val eventPkg = e?.packageName?.toString().orEmpty()
         val eventType = e?.eventType
         val isContentOrScroll = eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED ||
