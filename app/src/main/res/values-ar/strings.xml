@@ -200,4 +200,6 @@
     <string name="ui_text_197" formatted="false">اسحب فوق المنطقة لإخفائها</string>
     <string name="ui_text_198" formatted="false">اسحب منطقة الإخفاء لتحريكها</string>
     <string name="ui_text_199" formatted="false">اسحب الزاوية السفلية اليمنى لتغيير الحجم</string>
+    <string name="ui_text_200" formatted="false">تم حفظ الفحص في Documents/swizy_scans</string>
+    <string name="ui_text_201" formatted="false">مشاركة تقرير الفحص</string>
 </resources>
