@@ -27,7 +27,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.content.res.Configuration
 import kotlin.math.max
-import java.io.File
+import android.net.Uri
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -161,7 +161,7 @@ class AvatarService : AccessibilityService(), ProfileEditorHost {
     override var lastExportWasUnsupported = false
         internal set
 
-    override fun exportAccessibilityTree(): File? = exportAccessibilityTreeInternal()
+    override fun exportAccessibilityTree(): Uri? = exportAccessibilityTreeInternal()
 
     override fun saveProfileRects(rects: List<Rect>) = saveProfileRectsInternal(rects)
 
