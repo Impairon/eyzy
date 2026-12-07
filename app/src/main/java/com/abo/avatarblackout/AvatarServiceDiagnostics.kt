@@ -27,13 +27,16 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.content.res.Configuration
 import kotlin.math.max
-import java.io.File
+import android.content.ContentValues
+import android.net.Uri
+import android.os.Environment
+import android.provider.MediaStore
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-internal fun AvatarService.exportAccessibilityTreeInternal(): File? {
+internal fun AvatarService.exportAccessibilityTreeInternal(): Uri? {
     lastExportWasUnsupported = false
     if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0) return null
     val root = rootInActiveWindow ?: return null
@@ -46,10 +49,7 @@ internal fun AvatarService.exportAccessibilityTreeInternal(): File? {
         }
         val snapshot = StructureSanitizer.sanitize(TreeCapture.capture(root))
         val metrics = resources.displayMetrics
-        val directory = File(filesDir, "diagnostics")
-        if (!directory.exists() && !directory.mkdirs()) return null
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
-        val output = File(directory, "tree-$stamp.json")
         val document = JSONObject().apply {
             put("schemaVersion", 2)
             put("source", "swizy-debug-export")
@@ -62,8 +62,30 @@ internal fun AvatarService.exportAccessibilityTreeInternal(): File? {
             })
             put("root", snapshot.toJson())
         }
-        output.writeText(document.toString(), Charsets.US_ASCII)
-        output
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, "swizy-scan-$stamp.json")
+            put(MediaStore.MediaColumns.MIME_TYPE, "application/json")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_DOCUMENTS}/swizy_scans")
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+        }
+        val outputUri = contentResolver.insert(MediaStore.Files.getContentUri("external"), values) ?: return null
+        try {
+            contentResolver.openOutputStream(outputUri, "w")?.use { stream ->
+                stream.write(document.toString().toByteArray(Charsets.UTF_8))
+            } ?: throw IllegalStateException("Could not open scan output")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val ready = ContentValues().apply {
+                    put(MediaStore.MediaColumns.IS_PENDING, 0)
+                }
+                contentResolver.update(outputUri, ready, null, null)
+            }
+            outputUri
+        } catch (error: Exception) {
+            runCatching { contentResolver.delete(outputUri, null, null) }
+            throw error
+        }
     } catch (error: Exception) {
         Log.e(AvatarService.TAG, "Could not export accessibility structure", error)
         null
