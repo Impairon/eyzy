@@ -242,7 +242,7 @@ internal fun MainActivity.updatePrayerTimes(useGps: Boolean, latitudeText: Strin
     if (useGps && !hasLocationPermission()) {
         requestPermissions(
             arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION),
-            LOCATION_REQUEST
+            MainActivity.LOCATION_REQUEST
         )
         return
     }
@@ -315,7 +315,7 @@ internal fun MainActivity.fetchPrayerTimesFor(
 internal fun MainActivity.requestCurrentLocation() {
     if (activeLocationListener != null) return
     if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-        requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), LOCATION_REQUEST)
+        requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), MainActivity.LOCATION_REQUEST)
         return
     }
     val manager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
@@ -362,8 +362,8 @@ internal fun MainActivity.requestCurrentLocation() {
 
 internal fun MainActivity.startTravelLocationUpdates() {
     if (travelLocationListener != null ||
-        !Prefs.travelMode(host) ||
-        !Prefs.useGps(host) ||
+        !Prefs.travelMode(this) ||
+        !Prefs.useGps(this) ||
         !hasLocationPermission()
     ) return
     if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) return
