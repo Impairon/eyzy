@@ -170,7 +170,7 @@ class HeadsetTimeAnnouncer(
         speaking = true
         val id = "swizy-time-${++utteranceSequence}"
         activeUtteranceId = id
-        speechTimeout?.let(handler::removeCallbacks)
+        speechTimeout?.let { handler.removeCallbacks(it) }
         val timeout = Runnable { finishAnnouncement(id) }
         speechTimeout = timeout
         handler.postDelayed(timeout, SPEECH_TIMEOUT_MS)
@@ -179,7 +179,7 @@ class HeadsetTimeAnnouncer(
 
     fun shutdown() {
         handler.removeCallbacks(longPress)
-        speechTimeout?.let(handler::removeCallbacks)
+        speechTimeout?.let { handler.removeCallbacks(it) }
         speechTimeout = null
         pendingAnnouncement = false
         speaking = false
@@ -235,7 +235,7 @@ class HeadsetTimeAnnouncer(
 
     private fun finishAnnouncement(utteranceId: String? = null) {
         if (utteranceId != null && utteranceId != activeUtteranceId) return
-        speechTimeout?.let(handler::removeCallbacks)
+        speechTimeout?.let { handler.removeCallbacks(it) }
         speechTimeout = null
         if (!speaking) return
         speaking = false
