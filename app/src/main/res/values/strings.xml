@@ -200,4 +200,6 @@
     <string name="ui_text_197" formatted="false">Drag over the area to hide</string>
     <string name="ui_text_198" formatted="false">Drag a black box to move it</string>
     <string name="ui_text_199" formatted="false">Drag the lower-right corner to resize</string>
+    <string name="ui_text_200" formatted="false">Scan saved to Documents/swizy_scans</string>
+    <string name="ui_text_201" formatted="false">Share diagnostic scan</string>
 </resources>
