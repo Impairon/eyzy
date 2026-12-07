@@ -66,7 +66,7 @@ internal fun AvatarService.exportAccessibilityTreeInternal(): Uri? {
             put(MediaStore.MediaColumns.DISPLAY_NAME, "swizy-scan-$stamp.json")
             put(MediaStore.MediaColumns.MIME_TYPE, "application/json")
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_DOCUMENTS}/swizy_scans")
+                put(MediaStore.MediaColumns.RELATIVE_PATH, "swizy_scans")
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
             }
         }
