@@ -29,7 +29,6 @@ import android.content.res.Configuration
 import kotlin.math.max
 import android.content.ContentValues
 import android.net.Uri
-import android.os.Environment
 import android.provider.MediaStore
 import org.json.JSONObject
 import java.text.SimpleDateFormat
