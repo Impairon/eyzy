@@ -13,6 +13,9 @@ internal interface OverlayHost {
     var resizingTouchOffset: Pair<Float, Float>?
     var resizingPreview: Rect?
 
+    fun areaAtTouch(old: Rect, x: Float, y: Float, offset: Pair<Float, Float>): Rect
+    fun resizedArea(old: Rect, x: Float, y: Float, offset: Pair<Float, Float>): Rect
+    fun finishManualSelection(rect: Rect)
     fun editableDisplayRects(): List<Rect>
     fun manualStoredRect(displayed: Rect, index: Int): Rect
     fun manualDisplayRect(rect: Rect): Rect

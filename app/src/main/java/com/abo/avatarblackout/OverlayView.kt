@@ -31,14 +31,14 @@ import android.view.View
         private var styleColor = Color.BLACK
         private var styleAlpha = 255
         private var locationDirty = true
-        private var items: List<Item> = emptyList()
+        private var items: List<OverlayItem> = emptyList()
         private var selection = false
         private var moveMode = false
         private var resizeMode = false
         private var selectionEnd: Pair<Float, Float>? = null
         private val loc = IntArray(2)
 
-        fun setItems(i: List<Item>) { items = i; invalidate() }
+        fun setItems(i: List<OverlayItem>) { items = i; invalidate() }
         fun setStyle(dynamic: Boolean, showIndicator: Boolean, color: Int, alpha: Int) {
             val normalizedAlpha = alpha.coerceIn(0, 255)
             val changed = dynamicMask != dynamic ||

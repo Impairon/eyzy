@@ -49,13 +49,6 @@ class AvatarService : AccessibilityService(), OverlayHost {
 
     }
 
-    /** One black circle: where to draw it, and an optional area it must not leave (for half-visible rows). */
-    internal data class OverlayItem(
-        val rect: Rect,
-        val clip: Rect? = null,
-        val forceRect: Boolean = false
-    )
-
     /** Everything found in one app window. Telegram guesses are kept apart so they can be dropped or replaced. */
     private class Scan {
         var nodeCount = 0
@@ -360,7 +353,7 @@ class AvatarService : AccessibilityService(), OverlayHost {
         setOverlayTouchable(true)
     }
 
-    private fun finishManualSelection(rect: Rect) {
+    override fun finishManualSelection(rect: Rect) {
         if (rect.width() < dp(12) || rect.height() < dp(12)) {
             overlay?.setSelectionMode(false)
             setOverlayTouchable(false)
@@ -474,7 +467,7 @@ class AvatarService : AccessibilityService(), OverlayHost {
         return Rect(left, top, left + old.width(), top + old.height())
     }
 
-    private fun areaAtTouch(old: Rect, x: Float, y: Float, offset: Pair<Float, Float>): Rect {
+    override fun areaAtTouch(old: Rect, x: Float, y: Float, offset: Pair<Float, Float>): Rect {
         val screenW = resources.displayMetrics.widthPixels
         val screenH = resources.displayMetrics.heightPixels
         val left = (x - offset.first).toInt()
@@ -484,7 +477,7 @@ class AvatarService : AccessibilityService(), OverlayHost {
         return Rect(left, top, left + old.width(), top + old.height())
     }
 
-    private fun resizedArea(old: Rect, x: Float, y: Float, offset: Pair<Float, Float>): Rect {
+    override fun resizedArea(old: Rect, x: Float, y: Float, offset: Pair<Float, Float>): Rect {
         val screenW = resources.displayMetrics.widthPixels
         val screenH = resources.displayMetrics.heightPixels
         val right = (x - offset.first).toInt().coerceIn(old.left + dp(12), screenW)
