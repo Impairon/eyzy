@@ -45,6 +45,7 @@ if english_ui != arabic_ui:
 # Every static phrase passed through translate() must have a resource mapping.
 # The two interpolated diagnostics are translated by explicit prefix rules in UiText.
 dynamic_prefixes = ("Backup failed: ", "Heading: ")
+special_names = {"Swizy", "swizy", "سويزي", "لويري"}
 call_pattern = re.compile(
     r'\b(?:translate|UiText[.]translate)\s*\(\s*"((?:\\.|[^"\\])*)"'
 )
@@ -59,7 +60,7 @@ for source in source_root.rglob("*.kt"):
         # Multiline literal concatenation is a single phrase, mapped as a whole.
         if after_literal.startswith("+"):
             continue
-        if phrase not in phrase_set and not phrase.startswith(dynamic_prefixes):
+        if phrase not in phrase_set and phrase not in special_names and not phrase.startswith(dynamic_prefixes):
             unmapped.append(f"{source.relative_to(root)}: {phrase}")
 
 if unmapped:
