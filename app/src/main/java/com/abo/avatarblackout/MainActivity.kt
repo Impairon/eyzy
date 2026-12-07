@@ -1831,7 +1831,7 @@ class MainActivity : FragmentActivity() {
 
     companion object {
         @Volatile var instance: MainActivity? = null
-        private const val LOCATION_REQUEST = 1001
+        internal const val LOCATION_REQUEST = 1001
         private const val EXPORT_REQUEST = 1002
         private const val IMPORT_REQUEST = 1003
         private const val STATE_PAGE = "swizy_current_page"

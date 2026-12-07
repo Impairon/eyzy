@@ -90,14 +90,14 @@ internal fun MainActivity.showPrayers() {
     qiblaAction.setOnClickListener { openPage(3) }
     content.addView(qiblaAction)
     val date = todayKey()
-    if (Prefs.prayerDate(this) != date) {
-        cachedTodayPrayerTimesFromMonth()?.let { Prefs.setPrayerCache(this, date, it.toString()) }
+    if (Prefs.prayerDate(this@showPrayers) != date) {
+        cachedTodayPrayerTimesFromMonth()?.let { Prefs.setPrayerCache(this@showPrayers, date, it.toString()) }
     }
-    val times = parsePrayerTimes(Prefs.prayerTimes(this))
+    val times = parsePrayerTimes(Prefs.prayerTimes(this@showPrayers))
     content.addView(nextPrayerCountdownCard(2))
     val timesCard = card("Today's prayer times") {
-        val dateText = TextView(this).apply {
-            text = if (Prefs.prayerDate(this) == date) displayDate() else "No current schedule cached"
+        val dateText = TextView(this@showPrayers).apply {
+            text = if (Prefs.prayerDate(this@showPrayers) == date) displayDate() else "No current schedule cached"
             textSize = 14f
             setTextColor(secondary)
             setPadding(0, dp(6), 0, dp(10))
@@ -107,16 +107,16 @@ internal fun MainActivity.showPrayers() {
             addText(it, "Set a location below and refresh. The last saved schedule remains available offline.")
         } else {
             times.forEach { (name, value) ->
-                val row = LinearLayout(this).apply {
+                val row = LinearLayout(this@showPrayers).apply {
                     gravity = Gravity.CENTER_VERTICAL
                     setPadding(0, dp(4), 0, dp(4))
                 }
-                row.addView(TextView(this).apply {
+                row.addView(TextView(this@showPrayers).apply {
                     text = name
                     textSize = 16f
                     setTextColor(Color.WHITE)
                 }, LinearLayout.LayoutParams(0, dp(42), 1f))
-                row.addView(TextView(this).apply {
+                row.addView(TextView(this@showPrayers).apply {
                     text = value
                     textSize = 17f
                     typeface = Typeface.DEFAULT_BOLD
@@ -128,29 +128,29 @@ internal fun MainActivity.showPrayers() {
     }
     content.addView(timesCard)
     content.addView(monthlyPrayerCard())
-    if (Prefs.prayerMonth(this) != currentMonthCacheKey()) {
-        val cachedLat = Prefs.latitude(this).toDoubleOrNull()
-        val cachedLon = Prefs.longitude(this).toDoubleOrNull()
+    if (Prefs.prayerMonth(this@showPrayers) != currentMonthCacheKey()) {
+        val cachedLat = Prefs.latitude(this@showPrayers).toDoubleOrNull()
+        val cachedLon = Prefs.longitude(this@showPrayers).toDoubleOrNull()
         if (cachedLat != null && cachedLon != null) fetchMonthlyPrayerTimesFor(cachedLat, cachedLon)
     }
     content.addView(card("Location and updates") {
-        addText(it, "This month's timetable is saved on this device. After its first download, daily prayer times load offline without GPS. Internet is needed again when the month, location, or calculation method changes.")
+        addText(it, "This month's timetable is saved on this@showPrayers device. After its first download, daily prayer times load offline without GPS. Internet is needed again when the month, location, or calculation method changes.")
         addText(it, "Travel mode checks your location while the app is open and refreshes after a move of about 20 km. It does not track you in the background.")
-        val gps = Switch(this).apply {
+        val gps = Switch(this@showPrayers).apply {
             text = "Use device location"
             textSize = 16f
             setTextColor(Color.WHITE)
-            isChecked = Prefs.useGps(this)
+            isChecked = Prefs.useGps(this@showPrayers)
         }
         it.addView(gps)
-        val travel = Switch(this).apply {
+        val travel = Switch(this@showPrayers).apply {
             text = "Travel mode (refresh when city changes)"
             textSize = 15f
             setTextColor(Color.WHITE)
-            isChecked = Prefs.travelMode(this)
+            isChecked = Prefs.travelMode(this@showPrayers)
             setOnCheckedChangeListener { _, checked ->
-                Prefs.setTravelMode(this, checked)
-                if (checked && Prefs.useGps(this)) {
+                Prefs.setTravelMode(this@showPrayers, checked)
+                if (checked && Prefs.useGps(this@showPrayers)) {
                     if (hasLocationPermission()) {
                         maybeRefreshForTravel(force = true)
                         startTravelLocationUpdates()
@@ -163,18 +163,18 @@ internal fun MainActivity.showPrayers() {
             }
         }
         it.addView(travel)
-        val latitude = EditText(this).apply {
+        val latitude = EditText(this@showPrayers).apply {
             hint = "Latitude, e.g. 30.0444"
-            setText(Prefs.latitude(this))
+            setText(Prefs.latitude(this@showPrayers))
             inputType = android.text.InputType.TYPE_CLASS_NUMBER or
                 android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL or
                 android.text.InputType.TYPE_NUMBER_FLAG_SIGNED
             setTextColor(Color.WHITE)
             setHintTextColor(secondary)
         }
-        val longitude = EditText(this).apply {
+        val longitude = EditText(this@showPrayers).apply {
             hint = "Longitude, e.g. 31.2357"
-            setText(Prefs.longitude(this))
+            setText(Prefs.longitude(this@showPrayers))
             inputType = android.text.InputType.TYPE_CLASS_NUMBER or
                 android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL or
                 android.text.InputType.TYPE_NUMBER_FLAG_SIGNED
@@ -189,11 +189,11 @@ internal fun MainActivity.showPrayers() {
             longitude.visibility = if (manual) View.VISIBLE else View.GONE
         }
         gps.setOnCheckedChangeListener { _, checked ->
-            Prefs.setUseGps(this, checked)
+            Prefs.setUseGps(this@showPrayers, checked)
             updateLocationInputs()
             if (!checked) {
                 stopTravelLocationUpdates()
-            } else if (Prefs.travelMode(this)) {
+            } else if (Prefs.travelMode(this@showPrayers)) {
                 if (hasLocationPermission()) {
                     maybeRefreshForTravel(force = true)
                     startTravelLocationUpdates()
@@ -205,27 +205,27 @@ internal fun MainActivity.showPrayers() {
         updateLocationInputs()
         val refresh = actionButton("Update prayer times")
         refresh.setOnClickListener {
-            Prefs.setUseGps(this, gps.isChecked)
+            Prefs.setUseGps(this@showPrayers, gps.isChecked)
             updatePrayerTimes(gps.isChecked, latitude.text.toString(), longitude.text.toString())
         }
         it.addView(refresh)
     })
-    if (Prefs.prayerDate(this) != date) {
-        val cachedLat = Prefs.latitude(this).toDoubleOrNull()
-        val cachedLon = Prefs.longitude(this).toDoubleOrNull()
+    if (Prefs.prayerDate(this@showPrayers) != date) {
+        val cachedLat = Prefs.latitude(this@showPrayers).toDoubleOrNull()
+        val cachedLon = Prefs.longitude(this@showPrayers).toDoubleOrNull()
         if (cachedLat != null && cachedLon != null) {
             // Prefer the saved coordinates. A daily date rollover must not force a GPS fix.
-            if (Prefs.prayerMonth(this) != currentMonthCacheKey()) {
+            if (Prefs.prayerMonth(this@showPrayers) != currentMonthCacheKey()) {
                 fetchMonthlyPrayerTimesFor(cachedLat, cachedLon)
             } else {
                 fetchPrayerTimesFor(cachedLat, cachedLon)
             }
         } else {
             // GPS is only needed for the initial location, or when the user requests it.
-            updatePrayerTimes(Prefs.useGps(this), Prefs.latitude(this), Prefs.longitude(this))
+            updatePrayerTimes(Prefs.useGps(this@showPrayers), Prefs.latitude(this@showPrayers), Prefs.longitude(this@showPrayers))
         }
     }
-    if (Prefs.travelMode(this) && Prefs.useGps(this)) {
+    if (Prefs.travelMode(this@showPrayers) && Prefs.useGps(this@showPrayers)) {
         maybeRefreshForTravel()
         startTravelLocationUpdates()
     } else {
@@ -318,7 +318,7 @@ internal fun MainActivity.requestCurrentLocation() {
         requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), LOCATION_REQUEST)
         return
     }
-    val manager = getSystemService(LOCATION_SERVICE) as LocationManager
+    val manager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
     val providers = locationProviders
         .filter { runCatching { manager.isProviderEnabled(it) }.getOrDefault(false) }
     if (providers.isEmpty()) {
@@ -368,11 +368,12 @@ internal fun MainActivity.startTravelLocationUpdates() {
     ) return
     if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) return
 
-    val manager = getSystemService(LOCATION_SERVICE) as LocationManager
+    val manager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
     val providers = locationProviders
         .filter { runCatching { manager.isProviderEnabled(it) }.getOrDefault(false) }
     if (providers.isEmpty()) return
 
+    val host = this
     val listener = object : LocationListener {
         override fun onLocationChanged(location: Location) {
             if (travelLocationListener !== this ||
@@ -418,7 +419,7 @@ internal fun MainActivity.stopTravelLocationUpdates() {
     val listener = travelLocationListener ?: return
     travelLocationListener = null
     runCatching {
-        (getSystemService(LOCATION_SERVICE) as LocationManager).removeUpdates(listener)
+        (getSystemService(Context.LOCATION_SERVICE) as LocationManager).removeUpdates(listener)
     }
 }
 
@@ -426,7 +427,7 @@ internal fun MainActivity.currentLocation(): Pair<Double, Double>? {
     if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
         return null
     }
-    val manager = getSystemService(LOCATION_SERVICE) as LocationManager
+    val manager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
     val providers = locationProviders
     return providers.asSequence().mapNotNull { provider ->
         runCatching { manager.getLastKnownLocation(provider) }.getOrNull()
