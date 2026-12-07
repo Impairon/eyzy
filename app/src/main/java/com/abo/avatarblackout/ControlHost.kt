@@ -4,7 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.view.View
 import android.view.WindowManager
-import java.io.File
+import android.net.Uri
 
 /** Service capabilities required by the floating control, with no implicit outer reference. */
 internal interface ControlHost : OverlayHost {
@@ -16,7 +16,7 @@ internal interface ControlHost : OverlayHost {
     val manualSessionActive: Boolean
     val lastExportWasUnsupported: Boolean
 
-    fun exportAccessibilityTree(): File?
+    fun exportAccessibilityTree(): Uri?
     fun orientationKey(): String
     fun updateControlLayout(view: View, params: WindowManager.LayoutParams)
     fun isCurrentControl(view: View): Boolean
