@@ -1071,8 +1071,8 @@ class MainActivity : FragmentActivity() {
     companion object {
         @Volatile var instance: MainActivity? = null
         internal const val LOCATION_REQUEST = 1001
-        private const val EXPORT_REQUEST = 1002
-        private const val IMPORT_REQUEST = 1003
+        internal const val EXPORT_REQUEST = 1002
+        internal const val IMPORT_REQUEST = 1003
         private const val STATE_PAGE = "swizy_current_page"
         private const val STATE_SCROLL_Y = "swizy_scroll_y"
         private const val USER_CONTENT_TAG = "swizy_user_content"

@@ -451,7 +451,7 @@ internal fun MainActivity.exportBackup() {
         type = "application/json"
         putExtra(Intent.EXTRA_TITLE, "swizy-layouts.json")
     }
-    startActivityForResult(intent, EXPORT_REQUEST)
+    startActivityForResult(intent, MainActivity.EXPORT_REQUEST)
 }
 
 
@@ -461,7 +461,7 @@ internal fun MainActivity.importBackup() {
             type = "application/json"
             addCategory(Intent.CATEGORY_OPENABLE)
         },
-        IMPORT_REQUEST
+        MainActivity.IMPORT_REQUEST
     )
 }
 
