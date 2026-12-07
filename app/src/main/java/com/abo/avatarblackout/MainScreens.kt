@@ -141,9 +141,20 @@ internal fun MainActivity.showSibha() {
         letterSpacing = .18f
         setTextColor(Color.rgb(220, 204, 255))
     }
+    fun localizeSibhaDigits(value: String): String {
+        if (currentAppLanguage() != "ar") return value
+        return buildString(value.length) {
+            value.forEach { char ->
+                append(if (char in '0'..'9') ('٠'.code + (char.code - '0'.code)).toChar() else char)
+            }
+        }
+    }
     val count = TextView(this).apply {
         textSize = 64f
-        typeface = Typeface.DEFAULT_BOLD
+        typeface = Typeface.create("sans-serif-rounded", Typeface.BOLD)
+        textLocale = if (currentAppLanguage() == "ar") Locale.forLanguageTag("ar") else Locale.US
+        fontFeatureSettings = "tnum"
+        includeFontPadding = false
         setTextColor(Color.WHITE)
         gravity = Gravity.CENTER
         setPadding(0, dp(16), 0, dp(16))
@@ -166,12 +177,10 @@ internal fun MainActivity.showSibha() {
     fun update() {
         val total = Prefs.sibhaCount(this@showSibha)
         val progress = SibhaProgress.progress(total)
-        count.text = total.toString()
+        count.text = localizeSibhaDigits(total.toString())
         cycleProgress.progress = progress
-        cycleLabel.text = String.format(
-            Locale.getDefault(),
-            translate("Cycle progress: %1\$d / 33"),
-            progress
+        cycleLabel.text = localizeSibhaDigits(
+            String.format(Locale.US, translate("Cycle progress: %1\\$d / 33"), progress)
         )
         val canUndo = Prefs.canUndoSibha(this@showSibha)
         undoButton.isEnabled = canUndo
