@@ -11,6 +11,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
       # Privacy validation must fail before Gradle or APK work starts.
+      - name: Test UI dump scrubber
+        run: python3 -m unittest discover -s tools -p 'test_*.py'
       - name: Block private UI dumps
         run: |
           python3 tools/check_fixtures.py app/src/test/resources/fixtures

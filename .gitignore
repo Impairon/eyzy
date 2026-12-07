@@ -26,3 +26,6 @@ swizy-diganosis/
 
 # Other local tools
 .jj/
+__pycache__/
+*.py[cod]
+
