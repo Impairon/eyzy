@@ -35,7 +35,7 @@ private const val CONTROL_TAG = "Swizy"
                 exportTreeLongPressTriggered = true
                 val output = host.exportAccessibilityTree()
                 val message = when {
-                    output != null -> "Structure saved"
+                    output != null -> "Scan saved to Documents/swizy_scans"
                     host.lastExportWasUnsupported -> "Unsupported app"
                     else -> "Could not capture structure"
                 }
