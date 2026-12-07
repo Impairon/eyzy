@@ -22,6 +22,7 @@ captures/
 window_dump*.xml
 uiautomator*.xml
 swizy-diagnostics/
+swizy_scans/
 swizy-diganosis/
 
 # Other local tools
