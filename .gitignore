@@ -22,3 +22,9 @@ local.properties
 *.apk
 *.aab
 captures/
+# Android / UI diagnostic dumps can contain private information
+*-window.xml
+window_dump*.xml
+uiautomator*.xml
+swizy-diagnostics/
+swizy-diganosis/
