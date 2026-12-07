@@ -4,7 +4,7 @@ plugins {
 
 val tagVersionName = providers.environmentVariable("GITHUB_REF_NAME").orNull
     ?.removePrefix("v")
-    ?.takeIf { Regex("""^\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}$""").matches(it) }
+    ?.takeIf { Regex("""^\d{1,3}\.\d{1,3}\.\d{1,3}$""").matches(it) }
 val tagVersionParts = tagVersionName?.split(".")?.mapNotNull(String::toIntOrNull)
     ?.takeIf { parts -> parts.size == 3 && parts.all { it in 0..999 } }
 val tagVersionCode = tagVersionParts?.let { (major, minor, patch) ->
