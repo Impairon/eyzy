@@ -64,7 +64,7 @@ internal val relevanceCache = HashMap<String, Boolean>()
 
 internal fun AvatarService.isRelevantPackage(packageName: String): Boolean =
     relevanceCache.getOrPut(packageName) {
-        packageName in TARGETS || Prefs.hasProfileForPackage(this, packageName)
+        packageName in AvatarService.TARGETS || Prefs.hasProfileForPackage(this, packageName)
     }
 
 internal fun AvatarService.hasProfileCached(): Boolean {
@@ -171,7 +171,7 @@ internal fun AvatarService.scanNow(): Boolean {
             }
         }
         val manualVisible = Prefs.manualHideVisible(this)
-        val isTarget = activePackage in TARGETS
+        val isTarget = activePackage in AvatarService.TARGETS
         // Short-circuit: no profile, no manual boxes, not a target app → nothing to draw
         if (!hasActiveProfile &&
             (currentManualRects.isEmpty() || !manualVisible) &&
@@ -199,7 +199,7 @@ internal fun AvatarService.scanNow(): Boolean {
         out.addAll(profileItems)
         if (maskMode != Prefs.MaskMode.NONE) {
             val activeRoot = foreground?.takeIf {
-                it.first == activePackage && it.first in TARGETS
+                it.first == activePackage && it.first in AvatarService.TARGETS
             }?.second
             if (activeRoot != null) {
                 out.addAll(screenScanner.scan(activeRoot, activePackage, maskMode))
@@ -226,7 +226,7 @@ internal fun AvatarService.scanNow(): Boolean {
         }
         return true
     } catch (e: Exception) {
-        Log.w(TAG, "scan failed", e)
+        Log.w(AvatarService.TAG, "scan failed", e)
         return false
     } finally {
         rootToRecycle?.let(::recycleNode)

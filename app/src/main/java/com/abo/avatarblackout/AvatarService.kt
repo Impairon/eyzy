@@ -60,7 +60,7 @@ class AvatarService : AccessibilityService(), ProfileEditorHost {
     override var manualSessionActive = false
         internal set
     override var temporaryRevealActive = false
-        private set
+        internal set
     private val temporaryRevealTimeout = Runnable { endTemporaryReveal() }
     override var selectionStart: Pair<Float, Float>? = null
     internal val profileEditor by lazy(LazyThreadSafetyMode.NONE) { ProfileEditor(this) }

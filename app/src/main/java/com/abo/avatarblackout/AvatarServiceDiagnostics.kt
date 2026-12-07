@@ -39,9 +39,9 @@ internal fun AvatarService.exportAccessibilityTreeInternal(): File? {
     val root = rootInActiveWindow ?: return null
     return try {
         val pkg = runCatching { root.packageName?.toString().orEmpty() }.getOrDefault("")
-        if (pkg !in TARGETS) {
+        if (pkg !in AvatarService.TARGETS) {
             lastExportWasUnsupported = true
-            Log.w(TAG, "Refusing to export an unsupported package")
+            Log.w(AvatarService.TAG, "Refusing to export an unsupported package")
             return null
         }
         val snapshot = StructureSanitizer.sanitize(TreeCapture.capture(root))
@@ -65,7 +65,7 @@ internal fun AvatarService.exportAccessibilityTreeInternal(): File? {
         output.writeText(document.toString(), Charsets.US_ASCII)
         output
     } catch (error: Exception) {
-        Log.e(TAG, "Could not export accessibility structure", error)
+        Log.e(AvatarService.TAG, "Could not export accessibility structure", error)
         null
     } finally {
         runCatching { root.recycle() }
