@@ -50,6 +50,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.concurrent.thread
+import androidx.activity.OnBackPressedCallback
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
@@ -190,6 +191,17 @@ class MainActivity : FragmentActivity() {
         window.statusBarColor = backgroundColor
         window.navigationBarColor = backgroundColor
         showShell()
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (menu.visibility == View.VISIBLE) {
+                    toggleMenu()
+                } else {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                    isEnabled = true
+                }
+            }
+        })
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -656,15 +668,6 @@ class MainActivity : FragmentActivity() {
             if (SensorManager.getRotationMatrix(matrix, null, gravity, geomagnetic)) {
                 updateHeadingFromMatrix(matrix, now)
             }
-        }
-    }
-
-    @Suppress("DEPRECATION")
-    override fun onBackPressed() {
-        if (menu.visibility == View.VISIBLE) {
-            toggleMenu()
-        } else {
-            super.onBackPressed()
         }
     }
 
