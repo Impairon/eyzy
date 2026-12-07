@@ -74,7 +74,7 @@ internal fun MainActivity.enforceAppLock() {
 }
 
 internal fun MainActivity.showLockOverlay() {
-    if (lockOverlay != null || !::root.isInitialized) return
+    if (lockOverlay != null || !isRootInitialized) return
     val overlay = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER

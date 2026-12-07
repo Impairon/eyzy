@@ -70,6 +70,10 @@ class MainActivity : FragmentActivity() {
     internal lateinit var menu: LinearLayout
     internal lateinit var pageTitle: TextView
     internal lateinit var root: FrameLayout
+    internal val isRootInitialized: Boolean get() = ::root.isInitialized
+    internal val isNavigationBarInitialized: Boolean get() = ::navigationBar.isInitialized
+    internal val isPageTitleInitialized: Boolean get() = ::pageTitle.isInitialized
+    internal val isMainScrollViewInitialized: Boolean get() = ::mainScrollView.isInitialized
     internal lateinit var mainScrollView: ScrollView
     internal var savedScrollY = 0
     internal lateinit var navigationBar: LinearLayout

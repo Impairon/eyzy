@@ -155,13 +155,13 @@ internal fun MainActivity.addNavigationItem(label: String, page: Int) {
 }
 
 internal fun MainActivity.refreshNavigation() {
-    if (!::navigationBar.isInitialized) return
+    if (!isNavigationBarInitialized) return
     navigationItems.forEach { (page, item) ->
         val selected = currentPage == page || (currentPage == 3 && page == 2)
         item.setTextColor(if (selected) Color.WHITE else secondary)
         item.background = if (selected) rounded(purple, 12) else rounded(Color.TRANSPARENT, 12)
     }
-    if (::pageTitle.isInitialized) pageTitle.text = translate(pageTitle.text.toString())
+    if (isPageTitleInitialized) pageTitle.text = translate(pageTitle.text.toString())
 }
 
 internal fun MainActivity.openPage(
@@ -174,8 +174,8 @@ internal fun MainActivity.openPage(
     val targetPage = page.mod(5)
     val targetScrollY = when {
         restoreScrollY != null -> restoreScrollY.coerceAtLeast(0)
-        preserveScroll && ::mainScrollView.isInitialized -> mainScrollView.scrollY
-        targetPage == currentPage && ::mainScrollView.isInitialized -> mainScrollView.scrollY
+        preserveScroll && isMainScrollViewInitialized -> mainScrollView.scrollY
+        targetPage == currentPage && isMainScrollViewInitialized -> mainScrollView.scrollY
         else -> 0
     }
     if (currentPage == 3) compassView = null
@@ -216,7 +216,7 @@ internal fun MainActivity.openPage(
         .start()
     refreshNavigation()
     savedScrollY = targetScrollY
-    if (::mainScrollView.isInitialized) {
+    if (isMainScrollViewInitialized) {
         mainScrollView.post { mainScrollView.scrollTo(0, targetScrollY) }
     }
 }
