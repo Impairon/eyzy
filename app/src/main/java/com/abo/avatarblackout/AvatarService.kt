@@ -31,6 +31,8 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.content.res.Configuration
 import kotlin.math.max
+import java.io.File
+import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -183,6 +185,35 @@ class AvatarService : AccessibilityService() {
     }
 
     override fun onInterrupt() {}
+
+    /**
+     * Writes a debug-only, privacy-safe accessibility tree snapshot.
+     * User-authored text, descriptions, hints, and labels are never read or stored.
+     */
+    fun exportAccessibilityTree(): File? {
+        if (!BuildConfig.DEBUG) return null
+        val root = rootInActiveWindow ?: return null
+        return try {
+            val snapshot = NodeInfo.snapshot(root)
+            val directory = getExternalFilesDir("diagnostics") ?: filesDir
+            if (!directory.exists() && !directory.mkdirs()) return null
+            val timestamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+            val output = File(directory, "accessibility-tree-$timestamp.json")
+            val document = JSONObject().apply {
+                put("schemaVersion", 1)
+                put("capturedAt", System.currentTimeMillis())
+                put("privacy", "Text and content descriptions are intentionally omitted.")
+                put("root", snapshot.toJson())
+            }
+            output.writeText(document.toString(2), Charsets.UTF_8)
+            output
+        } catch (error: Exception) {
+            Log.e(TAG, "Could not export accessibility tree", error)
+            null
+        } finally {
+            runCatching { root.recycle() }
+        }
+    }
 
     /**
      * Key filtering is requested only while the headset feature is on, so with it off the service

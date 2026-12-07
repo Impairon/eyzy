@@ -1774,6 +1774,26 @@ class MainActivity : FragmentActivity() {
             import.setOnClickListener { importBackup() }
             section.addView(import)
         })
+        if (BuildConfig.DEBUG) {
+            content.addView(collapsibleSection("Diagnostics", defaultOpen = false) { section ->
+                addText(
+                    section,
+                    "Capture the current app's accessibility layout for debugging. Personal text, names, message contents, and descriptions are excluded."
+                )
+                val capture = actionButton("Capture privacy-safe accessibility tree")
+                capture.setOnClickListener {
+                    val service = AvatarService.instance
+                    val file = service?.exportAccessibilityTree()
+                    val message = when {
+                        service == null -> "Enable Lowery's accessibility service first."
+                        file == null -> "No active accessibility window was available. Open a supported app and try again."
+                        else -> "Saved: ${file.absolutePath}"
+                    }
+                    Toast.makeText(this, translate(message), Toast.LENGTH_LONG).show()
+                }
+                section.addView(capture)
+            })
+        }
         localizeTree(content)
         refreshNavigation()
     }
