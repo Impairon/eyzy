@@ -9,17 +9,18 @@ object StructureSanitizer {
         node: NodeInfo,
         collapseIdenticalSiblings: Boolean = true
     ): NodeInfo {
-        val safeChildren: List<NodeInfo> = node.children.map { child ->
+        val isPassword = node.className == "<password-field>"
+        val safeChildren: List<NodeInfo> = if (isPassword) emptyList() else node.children.map { child ->
             sanitize(child, collapseIdenticalSiblings)
         }
-        val safePackage = if (pkg.matches(node.pkg)) node.pkg else ""
+        val safePackage = if (isPassword) "" else if (pkg.matches(node.pkg)) node.pkg else ""
         val safeClass = when {
-            node.className == "<password-field>" -> node.className
+            isPassword -> node.className
             cls.matches(node.className) -> node.className
             else -> "<redacted-class>"
         }
         val safeId = when {
-            node.viewId == null -> null
+            isPassword || node.viewId == null -> null
             id.matches(node.viewId) -> node.viewId
             else -> "<redacted-id>"
         }
