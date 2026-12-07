@@ -433,12 +433,12 @@ class AvatarService : AccessibilityService(), ProfileEditorHost {
         doScan()
     }
 
-        override fun menuLabel(value: String): String {
+    override fun menuLabel(value: String): String {
         val language = getSharedPreferences("avb", Context.MODE_PRIVATE)
             .getString("app_language", "ar") ?: "ar"
         return UiText.translate(value, language, this)
     }
-override fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+    override fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
     override fun isExternalPackage(packageName: String?): Boolean =
         !packageName.isNullOrBlank() &&
