@@ -20,7 +20,7 @@ object UiText {
         "Open Settings" to "فتح الإعدادات",
         "Choose the language used by Swizy." to "اختر لغة واجهة سويزي.",
         "Diagnostics" to "التشخيص",
-        "Capture the current app's accessibility layout for debugging. Personal text, names, message contents, and descriptions are excluded." to "التقط بنية واجهة التطبيق الحالية لأغراض التصحيح. لا تُحفظ النصوص الشخصية أو الأسماء أو محتويات الرسائل أو الأوصاف.",
+        "While a supported app is open, long-press the floating paw for 0.7 seconds to save its accessibility layout. Personal text, names, message contents, and descriptions are excluded." to "أثناء فتح تطبيق مدعوم، اضغط مطولًا على أداة سويزي لمدة ٠٫٧ ثانية لحفظ بنية واجهته. لا تُحفظ النصوص الشخصية أو الأسماء أو محتويات الرسائل أو الأوصاف.",
         "Capture privacy-safe accessibility tree" to "التقاط بنية إمكانية الوصول بأمان",
         "Enable Lowery's accessibility service first." to "فعّل خدمة إمكانية الوصول الخاصة بلويري أولًا.",
         "No active accessibility window was available. Open a supported app and try again." to "لا توجد نافذة نشطة متاحة. افتح تطبيقًا مدعومًا وحاول مجددًا.",

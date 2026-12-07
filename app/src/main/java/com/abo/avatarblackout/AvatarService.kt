@@ -2081,6 +2081,7 @@ class AvatarService : AccessibilityService() {
                     return true
                 }
                 MotionEvent.ACTION_MOVE -> {
+                    if (exportTreeLongPressTriggered && !menu) return true
                     if (!menu) {
                         val totalDx = event.rawX - touchStartX
                         val totalDy = event.rawY - touchStartY
@@ -2210,6 +2211,12 @@ class AvatarService : AccessibilityService() {
             wm.updateViewLayout(this, lp)
             clearFocus()
             invalidate()
+        }
+
+        override fun onDetachedFromWindow() {
+            removeCallbacks(exportTreeLongPress)
+            removeCallbacks(dragFrame)
+            super.onDetachedFromWindow()
         }
 
         override fun dispatchKeyEvent(event: KeyEvent): Boolean {
