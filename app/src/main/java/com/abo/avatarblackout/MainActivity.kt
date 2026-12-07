@@ -1774,7 +1774,7 @@ class MainActivity : FragmentActivity() {
             import.setOnClickListener { importBackup() }
             section.addView(import)
         })
-        if (BuildConfig.DEBUG) {
+        if (((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0)) {
             content.addView(collapsibleSection("Diagnostics", defaultOpen = false) { section ->
                 addText(
                     section,

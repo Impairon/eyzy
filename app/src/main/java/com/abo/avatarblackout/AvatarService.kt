@@ -191,7 +191,7 @@ class AvatarService : AccessibilityService() {
      * User-authored text, descriptions, hints, and labels are never read or stored.
      */
     fun exportAccessibilityTree(): File? {
-        if (!BuildConfig.DEBUG) return null
+        if (!((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0)) return null
         val root = rootInActiveWindow ?: return null
         return try {
             val snapshot = NodeInfo.snapshot(root)
