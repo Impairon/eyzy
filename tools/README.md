@@ -28,4 +28,4 @@ The scrubber discards text, content descriptions and other free-form attributes,
 python3 tools/check_fixtures.py app/src/test/resources/fixtures
 ```
 
-CI runs the scrubber unit tests and this fixture check before Gradle. The headset time speaker is isolated in `HeadsetTimeAnnouncer.kt` so its key handling and TTS lifecycle can be reviewed independently. Never commit the original XML or unreviewed diagnostic JSON.
+CI runs the scrubber unit tests and this fixture check before Gradle. The headset time speaker is isolated in `HeadsetTimeAnnouncer.kt` so its key handling and TTS lifecycle can be reviewed independently. Never commit the original XML or unreviewed diagnostic JSON. CI also runs a synthetic privacy regression test against the scrubber.
