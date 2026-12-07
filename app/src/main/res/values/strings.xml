@@ -1,4 +1,203 @@
 <resources>
     <string name="app_name">Swizy</string>
     <string name="service_desc">Swizy protects profile pictures in supported apps when enabled.</string>
+    <string name="ui_text_001" formatted="false">Lowery</string>
+    <string name="ui_text_002" formatted="false">Sibha</string>
+    <string name="ui_text_003" formatted="false">Prayers</string>
+    <string name="ui_text_004" formatted="false">Qibla</string>
+    <string name="ui_text_005" formatted="false">Settings</string>
+    <string name="ui_text_006" formatted="false">Language</string>
+    <string name="ui_text_007" formatted="false">App lock</string>
+    <string name="ui_text_008" formatted="false">Lock app with fingerprint</string>
+    <string name="ui_text_009" formatted="false">Protect Swizy when you open it. It locks again after 60 seconds in the background.</string>
+    <string name="ui_text_010" formatted="false">Swizy is locked</string>
+    <string name="ui_text_011" formatted="false">Authenticate to continue.</string>
+    <string name="ui_text_012" formatted="false">Unlock with fingerprint</string>
+    <string name="ui_text_013" formatted="false">Use device PIN or password</string>
+    <string name="ui_text_014" formatted="false">Fingerprint is unavailable. Use your device screen lock.</string>
+    <string name="ui_text_015" formatted="false">Fingerprint not recognized. Try again.</string>
+    <string name="ui_text_016" formatted="false">Authentication required to open Swizy.</string>
+    <string name="ui_text_017" formatted="false">Unlock Swizy</string>
+    <string name="ui_text_018" formatted="false">Confirm it is you to continue</string>
+    <string name="ui_text_019" formatted="false">Set a PIN, pattern, or password in Android Settings first.</string>
+    <string name="ui_text_020" formatted="false">Device screen-lock authentication is unavailable.</string>
+    <string name="ui_text_021" formatted="false">Set up device security first</string>
+    <string name="ui_text_022" formatted="false">Add a fingerprint or a PIN, pattern, or password in Android Settings before enabling the app lock.</string>
+    <string name="ui_text_023" formatted="false">Open Settings</string>
+    <string name="ui_text_024" formatted="false">Choose the language used by Swizy.</string>
+    <string name="ui_text_025" formatted="false">Diagnostics</string>
+    <string name="ui_text_026" formatted="false">While a supported app is open, long-press the floating paw for 0.7 seconds to save its accessibility layout. Personal text, names, message contents, and descriptions are excluded.</string>
+    <string name="ui_text_027" formatted="false">Capture privacy-safe accessibility tree</string>
+    <string name="ui_text_028" formatted="false">Enable Lowery\'s accessibility service first.</string>
+    <string name="ui_text_029" formatted="false">No active accessibility window was available. Open a supported app and try again.</string>
+    <string name="ui_text_030" formatted="false">Saved: </string>
+    <string name="ui_text_031" formatted="false">swizy\'s touch ✨</string>
+    <string name="ui_text_032" formatted="false">swizy protects profile pictures with a narrow bar while keeping chats, buttons, and the keyboard usable.</string>
+    <string name="ui_text_033" formatted="false">swizy is patrol</string>
+    <string name="ui_text_034" formatted="false">Open Accessibility settings</string>
+    <string name="ui_text_035" formatted="false">Hide an area manually</string>
+    <string name="ui_text_036" formatted="false">Choose any part of WhatsApp or another supported app and keep it completely black. The small side control can hide or restore it, choose a new area, or remove it.</string>
+    <string name="ui_text_037" formatted="false">Summon the paw</string>
+    <string name="ui_text_038" formatted="false">Enable the swizy accessibility service first</string>
+    <string name="ui_text_039" formatted="false">Use the ball menu, then choose Add</string>
+    <string name="ui_text_040" formatted="false">SIBHA</string>
+    <string name="ui_text_041" formatted="false">Tap to count</string>
+    <string name="ui_text_042" formatted="false">Reset</string>
+    <string name="ui_text_043" formatted="false">Undo</string>
+    <string name="ui_text_044" formatted="false">Reset count?</string>
+    <string name="ui_text_045" formatted="false">Large one-handed Sibha counting area</string>
+    <string name="ui_text_046" formatted="false">This will clear the current count.</string>
+    <string name="ui_text_047" formatted="false">Cycle progress: %1\\$d / 33</string>
+    <string name="ui_text_048" formatted="false">Qibla finder</string>
+    <string name="ui_text_049" formatted="false">Point your phone to find the direction of the Kaaba in Mecca.</string>
+    <string name="ui_text_050" formatted="false">Enable Swizy in Android Accessibility settings first.</string>
+    <string name="ui_text_051" formatted="false">Swizy on</string>
+    <string name="ui_text_052" formatted="false">Protection active</string>
+    <string name="ui_text_053" formatted="false">Protection paused</string>
+    <string name="ui_text_054" formatted="false">Enable accessibility service</string>
+    <string name="ui_text_055" formatted="false">Calibrate compass</string>
+    <string name="ui_text_056" formatted="false">I\'ve done it</string>
+    <string name="ui_text_057" formatted="false">Skip</string>
+    <string name="ui_text_058" formatted="false">Move the phone slowly in a wide figure-eight for 5–10 seconds.\n\nTilt and rotate it through different angles, then hold it still for a moment.\n\nDo this away from laptops, magnets, car mounts, speakers, and metal objects. If the compass still reports Low or Unreliable, repeat in a different spot.</string>
+    <string name="ui_text_059" formatted="false">Set your location in the Prayers page first, or enable GPS there, then come back.</string>
+    <string name="ui_text_060" formatted="false">Go to Prayers</string>
+    <string name="ui_text_061" formatted="false">The saved location is invalid. Update it from the Prayers page.</string>
+    <string name="ui_text_062" formatted="false">Finding compass direction…</string>
+    <string name="ui_text_063" formatted="false">Refreshing compass for a moment…</string>
+    <string name="ui_text_064" formatted="false">Good</string>
+    <string name="ui_text_065" formatted="false">Medium</string>
+    <string name="ui_text_066" formatted="false">Low</string>
+    <string name="ui_text_067" formatted="false">Unreliable</string>
+    <string name="ui_text_068" formatted="false">Your location: </string>
+    <string name="ui_text_069" formatted="false">Hold the phone at your comfortable upward angle (around 45° is fine). Keep the screen facing you and use the top edge as the forward direction. The compass compensates for tilt.</string>
+    <string name="ui_text_070" formatted="false">A live compass sensor is unavailable. The calculated Qibla bearing is shown, but the arrow cannot track your phone.</string>
+    <string name="ui_text_071" formatted="false">About Qibla</string>
+    <string name="ui_text_072" formatted="false">The Qibla is the direction faced during prayer, toward the Kaaba in Mecca. The compass shows this direction relative to north as detected by your phone.</string>
+    <string name="ui_text_073" formatted="false">Live compass unavailable — showing the calculated bearing only.</string>
+    <string name="ui_text_074" formatted="false">Magnetic interference detected. Move away from your laptop, magnets or metal.</string>
+    <string name="ui_text_075" formatted="false">Compass is unreliable. Move away from laptops, magnets and metal, then hold still while it settles.</string>
+    <string name="ui_text_076" formatted="false">Compass signal is weak. Move away from metal and electronics.</string>
+    <string name="ui_text_077" formatted="false">Facing Qibla</string>
+    <string name="ui_text_078" formatted="false">Hold steady — checking alignment…</string>
+    <string name="ui_text_079" formatted="false">Qibla is behind you — turn around.</string>
+    <string name="ui_text_080" formatted="false">Control how swizy masks profile pictures.</string>
+    <string name="ui_text_081" formatted="false">swizy mask mode</string>
+    <string name="ui_text_082" formatted="false">Simple line</string>
+    <string name="ui_text_083" formatted="false">Dynamic circle</string>
+    <string name="ui_text_084" formatted="false">Do nothing (manual only)</string>
+    <string name="ui_text_085" formatted="false">Mask color</string>
+    <string name="ui_text_086" formatted="false">Black (privacy safe)</string>
+    <string name="ui_text_087" formatted="false">Purple</string>
+    <string name="ui_text_088" formatted="false">White</string>
+    <string name="ui_text_089" formatted="false">Mask opacity (black boxes)</string>
+    <string name="ui_text_090" formatted="false">Paw opacity when idle</string>
+    <string name="ui_text_091" formatted="false">Line thickness</string>
+    <string name="ui_text_092" formatted="false">Dynamic circle size</string>
+    <string name="ui_text_093" formatted="false">Show privacy indicator while masking</string>
+    <string name="ui_text_094" formatted="false">Battery saver mode</string>
+    <string name="ui_text_095" formatted="false">Quick Settings action</string>
+    <string name="ui_text_096" formatted="false">Start app</string>
+    <string name="ui_text_097" formatted="false">Start app and summon the paw</string>
+    <string name="ui_text_098" formatted="false">Settings for the prayer counter.</string>
+    <string name="ui_text_099" formatted="false">Peep every N counts (0 disables)</string>
+    <string name="ui_text_100" formatted="false">Save Sibha reminder</string>
+    <string name="ui_text_101" formatted="false">Sibha reminder saved</string>
+    <string name="ui_text_102" formatted="false">Prayer time calculation and announcement settings.</string>
+    <string name="ui_text_103" formatted="false">Temporary reveal</string>
+    <string name="ui_text_104" formatted="false">Press and hold to temporarily reveal saved hidden areas. Release to restore protection. It automatically restores after 12 seconds.</string>
+    <string name="ui_text_105" formatted="false">Hold to reveal hidden areas</string>
+    <string name="ui_text_106" formatted="false">Next prayer</string>
+    <string name="ui_text_107" formatted="false">Prayer times unavailable</string>
+    <string name="ui_text_108" formatted="false">Refresh your location to calculate prayer times.</string>
+    <string name="ui_text_109" formatted="false">Monthly prayer timetable</string>
+    <string name="ui_text_110" formatted="false">The current month\'s timetable is saved on this device and remains available offline.</string>
+    <string name="ui_text_111" formatted="false">No monthly timetable cached yet. Connect once to download it.</string>
+    <string name="ui_text_112" formatted="false">Egyptian General Authority: Egypt-focused timings. Muslim World League: widely used internationally. Umm Al-Qura: Saudi convention. Karachi: commonly used in South Asia. ISNA: commonly used in North America. They differ mainly in the solar angles used for Fajr and Isha; follow your local mosque if it uses a specific method.</string>
+    <string name="ui_text_113" formatted="false">Choose the method used by your local community when known. Egypt\'s General Authority is a sensible default in Egypt.</string>
+    <string name="ui_text_114" formatted="false">Asr calculation rule</string>
+    <string name="ui_text_115" formatted="false">Standard (Shafi\'i) uses a shadow factor of 1. Hanafi uses a shadow factor of 2, so Asr is generally later.</string>
+    <string name="ui_text_116" formatted="false">Standard (Shafi\'i)</string>
+    <string name="ui_text_117" formatted="false">Hanafi</string>
+    <string name="ui_text_118" formatted="false">Travel mode (refresh when city changes)</string>
+    <string name="ui_text_119" formatted="false">Travel mode checks your location while the app is open and refreshes after a move of about 20 km. It does not track you in the background.</string>
+    <string name="ui_text_120" formatted="false">Date</string>
+    <string name="ui_text_121" formatted="false">Prayer calculation method</string>
+    <string name="ui_text_122" formatted="false">Egyptian General Authority</string>
+    <string name="ui_text_123" formatted="false">Muslim World League</string>
+    <string name="ui_text_124" formatted="false">Umm Al-Qura</string>
+    <string name="ui_text_125" formatted="false">Karachi</string>
+    <string name="ui_text_126" formatted="false">ISNA</string>
+    <string name="ui_text_127" formatted="false">Use 24-hour prayer times</string>
+    <string name="ui_text_128" formatted="false">Speak the time on long-press headset button</string>
+    <string name="ui_text_129" formatted="false">How to change voice</string>
+    <string name="ui_text_130" formatted="false">Say the time now</string>
+    <string name="ui_text_131" formatted="false">Profiles &amp; backup</string>
+    <string name="ui_text_132" formatted="false">Manual boxes are saved separately for each app profile and screen orientation.</string>
+    <string name="ui_text_133" formatted="false">Choose any part of WhatsApp or another supported app and keep it completely black. The paw menu can hide or restore it, choose a new area, remove it, or temporarily reveal all hidden areas while you hold the reveal row.</string>
+    <string name="ui_text_134" formatted="false">Remove</string>
+    <string name="ui_text_135" formatted="false">Remove profile?</string>
+    <string name="ui_text_136" formatted="false">Cancel</string>
+    <string name="ui_text_137" formatted="false">Export layouts</string>
+    <string name="ui_text_138" formatted="false">Import layouts</string>
+    <string name="ui_text_139" formatted="false">Release</string>
+    <string name="ui_text_140" formatted="false">Today\'s prayer times</string>
+    <string name="ui_text_141" formatted="false">No current schedule cached</string>
+    <string name="ui_text_142" formatted="false">Set a location below and refresh. The last saved schedule remains available offline.</string>
+    <string name="ui_text_143" formatted="false">Location and updates</string>
+    <string name="ui_text_144" formatted="false">Prayer times are fetched once per day and cached for offline use.</string>
+    <string name="ui_text_145" formatted="false">Use device location</string>
+    <string name="ui_text_146" formatted="false">Update prayer times</string>
+    <string name="ui_text_147" formatted="false">Enter valid latitude and longitude</string>
+    <string name="ui_text_148" formatted="false">Updating prayer times…</string>
+    <string name="ui_text_149" formatted="false">Prayer times updated</string>
+    <string name="ui_text_150" formatted="false">Could not update. Cached times remain available.</string>
+    <string name="ui_text_151" formatted="false">Prayer service is temporarily limiting requests. Try again shortly.</string>
+    <string name="ui_text_152" formatted="false">Prayer service returned an error. Cached times remain available.</string>
+    <string name="ui_text_153" formatted="false">No internet connection. Cached times remain available.</string>
+    <string name="ui_text_154" formatted="false">Prayer service returned invalid data. Cached times remain available.</string>
+    <string name="ui_text_155" formatted="false">Enable location services or enter coordinates.</string>
+    <string name="ui_text_156" formatted="false">Finding your location…</string>
+    <string name="ui_text_157" formatted="false">Location unavailable. Enter coordinates instead.</string>
+    <string name="ui_text_158" formatted="false">Open Qibla compass</string>
+    <string name="ui_text_159" formatted="false">Fajr</string>
+    <string name="ui_text_160" formatted="false">Sunrise</string>
+    <string name="ui_text_161" formatted="false">Dhuhr</string>
+    <string name="ui_text_162" formatted="false">Asr</string>
+    <string name="ui_text_163" formatted="false">Maghrib</string>
+    <string name="ui_text_164" formatted="false">Isha</string>
+    <string name="ui_text_165" formatted="false">Latitude, e.g. 30.0444</string>
+    <string name="ui_text_166" formatted="false">Longitude, e.g. 31.2357</string>
+    <string name="ui_text_167" formatted="false">Create profiles from the paw menu: choose Add profile in the target app, draw your boxes, then choose Save profile. swizy will apply that profile automatically whenever the app is open.</string>
+    <string name="ui_text_168" formatted="false">swizy 1.7.0</string>
+    <string name="ui_text_169" formatted="false">Changelog: faster scanning, rotation fixes, Qibla compass, refined UI, per-orientation control position.</string>
+    <string name="ui_text_170" formatted="false">Crash logs are stored locally and are never uploaded automatically.</string>
+    <string name="ui_text_171" formatted="false">Layouts exported</string>
+    <string name="ui_text_172" formatted="false">Layouts imported</string>
+    <string name="ui_text_173" formatted="false">Change the announcement voice</string>
+    <string name="ui_text_174" formatted="false">Open Android Settings</string>
+    <string name="ui_text_175" formatted="false">Close</string>
+    <string name="ui_text_176" formatted="false">Open Android Settings, then search for Text-to-speech output.</string>
+    <string name="ui_text_177" formatted="false">Turn on the swizy accessibility service first</string>
+    <string name="ui_text_178" formatted="false">1. Go to Settings and search for Text to speech\n2. Choose a language you like\n3. For voices, go to the favorite engine and click the settings or gear tab on the side and choose Install voice data\n4. Choose the language and voice\n5. Reboot the phone &amp; enjoy</string>
+    <string name="ui_text_179" formatted="false">Backup failed</string>
+    <string name="ui_text_180" formatted="false">Scan completed</string>
+    <string name="ui_text_181" formatted="false">Structure saved</string>
+    <string name="ui_text_182" formatted="false">Unsupported app</string>
+    <string name="ui_text_183" formatted="false">Could not capture structure</string>
+    <string name="ui_text_184" formatted="false">Add hidden area</string>
+    <string name="ui_text_185" formatted="false">Add profile</string>
+    <string name="ui_text_186" formatted="false">Open the app you want to configure first</string>
+    <string name="ui_text_187" formatted="false">Return to the app being configured before saving</string>
+    <string name="ui_text_188" formatted="false">Edit profile</string>
+    <string name="ui_text_189" formatted="false">Save profile</string>
+    <string name="ui_text_190" formatted="false">Cancel profile</string>
+    <string name="ui_text_191" formatted="false">Remove last added area</string>
+    <string name="ui_text_192" formatted="false">Remove all black boxes</string>
+    <string name="ui_text_193" formatted="false">Hide all black boxes</string>
+    <string name="ui_text_194" formatted="false">Show all black boxes</string>
+    <string name="ui_text_195" formatted="false">Move black boxes</string>
+    <string name="ui_text_196" formatted="false">Resize black boxes</string>
+    <string name="ui_text_197" formatted="false">Drag over the area to hide</string>
+    <string name="ui_text_198" formatted="false">Drag a black box to move it</string>
+    <string name="ui_text_199" formatted="false">Drag the lower-right corner to resize</string>
 </resources>

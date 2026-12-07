@@ -683,35 +683,12 @@ class AvatarService : AccessibilityService(), ProfileEditorHost {
         doScan()
     }
 
-    override fun menuLabel(value: String): String {
-        if (getSharedPreferences("avb", Context.MODE_PRIVATE).getString("app_language", "ar") != "ar") return value
-        return when (value) {
-            "Scan completed" -> "اكتمل الفحص"
-            "Structure saved" -> "تم حفظ البنية"
-            "Unsupported app" -> "تطبيق غير مدعوم"
-            "Could not capture structure" -> "تعذر حفظ البنية"
-            "Add hidden area" -> "إضافة منطقة إخفاء"
-            "Temporary reveal" -> "إظهار مؤقت"
-            "Add profile" -> "إضافة ملف"
-            "Open the app you want to configure first" -> "افتح التطبيق الذي تريد ضبطه أولًا"
-            "Return to the app being configured before saving" -> "عُد إلى التطبيق الذي تعدّل ملفه قبل الحفظ"
-            "Edit profile" -> "تعديل الملف"
-            "Save profile" -> "حفظ الملف"
-            "Cancel profile" -> "إلغاء التعديل"
-            "Remove last added area" -> "إزالة آخر منطقة"
-            "Remove all black boxes" -> "إزالة الكل"
-            "Hide all black boxes" -> "إخفاء الكل"
-            "Show all black boxes" -> "إظهار الكل"
-            "Move black boxes" -> "تحريك المناطق"
-            "Resize black boxes" -> "تغيير الحجم"
-            "Drag over the area to hide" -> "اسحب فوق المنطقة لإخفائها"
-            "Drag a black box to move it" -> "اسحب منطقة الإخفاء لتحريكها"
-            "Drag the lower-right corner to resize" -> "اسحب الزاوية السفلية اليمنى لتغيير الحجم"
-            "Close" -> "إغلاق"
-            else -> value
-        }
+        override fun menuLabel(value: String): String {
+        val language = getSharedPreferences("avb", Context.MODE_PRIVATE)
+            .getString("app_language", "ar") ?: "ar"
+        return UiText.translate(value, language, this)
     }
-    override fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+override fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
     private fun ensureOverlay() {
         val v = overlay

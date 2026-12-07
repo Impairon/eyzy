@@ -158,13 +158,13 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun translate(value: String): String =
-        UiText.translate(value, currentAppLanguage())
+        UiText.translate(value, currentAppLanguage(), this)
 
     private fun localizeTree(view: View, language: String = currentAppLanguage()) {
         if (view is TextView && view.tag != USER_CONTENT_TAG) {
-            view.text = UiText.translate(view.text.toString(), language)
+            view.text = UiText.translate(view.text.toString(), language, this)
             if (view is EditText) {
-                view.hint = UiText.translate(view.hint?.toString().orEmpty(), language)
+                view.hint = UiText.translate(view.hint?.toString().orEmpty(), language, this)
             }
             if (language == "ar" && Build.VERSION.SDK_INT >= 26) {
                 val bold = view.typeface?.isBold == true

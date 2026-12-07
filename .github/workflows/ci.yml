@@ -13,6 +13,8 @@ jobs:
       # Privacy validation must fail before Gradle or APK work starts.
       - name: Test UI dump scrubber
         run: python3 -m unittest discover -s tools -p 'test_*.py'
+      - name: Verify localized Android strings
+        run: python3 tools/check_strings.py
       - name: Block private UI dumps
         run: |
           python3 tools/check_fixtures.py app/src/test/resources/fixtures
