@@ -123,9 +123,10 @@ class AvatarService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     private var lastRenderKey: String? = null
     private var lastScanAt = 0L
-    // Pre-sized high-resolution variant avoids decoding the full master artwork for the ball.
+    // Decode the 500px source at one-quarter size; the paw is drawn at roughly 32dp.
     private val controlIcon by lazy {
-        BitmapFactory.decodeResource(resources, R.drawable.swizy_logo_small)
+        val options = BitmapFactory.Options().apply { inSampleSize = 4 }
+        BitmapFactory.decodeResource(resources, R.drawable.swizy_logo_small, options)
     }
     private val scan = Runnable { doScan() }
     // Reuse one bounds object per recursion depth instead of allocating one for every node.
@@ -320,6 +321,14 @@ class AvatarService : AccessibilityService() {
     override fun onAccessibilityEvent(e: AccessibilityEvent?) {
         if (!Prefs.isEnabled(this)) return
         val eventPkg = e?.packageName?.toString().orEmpty()
+        val eventType = e?.eventType
+        val isContentOrScroll = eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED ||
+            eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+
+        // Reject unrelated noisy events before querying all windows or parsing saved profiles.
+        // Window-state/window-list events stay global so leaving a supported app clears the mask.
+        if (isContentOrScroll && eventPkg.isNotBlank() && !isRelevantPackage(eventPkg)) return
+
         if (eventPkg.isNotBlank()) {
             // Our own/System UI events invalidate an older app hint instead of leaving it stale.
             lastEventPackage = eventPkg
@@ -335,14 +344,6 @@ class AvatarService : AccessibilityService() {
             scheduleScan(0L)
             return
         }
-        // Keep window-switch events global so leaving a supported app always clears its
-        // overlay. Scroll/content events are useful only for supported apps or saved profiles.
-        val eventType = e?.eventType
-        val isContentOrScroll = eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED ||
-            eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
-        if (isContentOrScroll && eventPkg.isNotBlank() &&
-            eventPkg !in TARGETS && !Prefs.hasProfileForPackage(this, eventPkg)
-        ) return
 
         val delay = when (eventType) {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
@@ -1076,7 +1077,15 @@ class AvatarService : AccessibilityService() {
         }.getOrNull()
     }
 
+    private val relevanceCache = HashMap<String, Boolean>()
+
+    private fun isRelevantPackage(packageName: String): Boolean =
+        relevanceCache.getOrPut(packageName) {
+            packageName in TARGETS || Prefs.hasProfileForPackage(this, packageName)
+        }
+
     private fun invalidateProfileCache() {
+        relevanceCache.clear()
         cachedProfileRects = null
         cachedProfilePackage = ""
         cachedManualRects = null
