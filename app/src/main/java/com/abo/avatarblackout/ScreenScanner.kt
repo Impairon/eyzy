@@ -26,6 +26,7 @@ internal class ScreenScanner(
     }
 
     private val scanBounds = Array(46) { Rect() }
+    internal var lastNodeCount: Int = 0
 
     fun scan(
         root: AccessibilityNodeInfo,
@@ -34,6 +35,7 @@ internal class ScreenScanner(
     ): List<OverlayItem> {
         val sc = Scan()
         val structure = walk(root, sc, 0)
+        lastNodeCount = sc.nodeCount
         if (structure != null) {
             AvatarDetectionEngine.detectAll(
                 structure,
