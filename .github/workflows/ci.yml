@@ -22,8 +22,8 @@ jobs:
             echo 'Raw UI dumps or diagnostic exports are tracked'
             exit 1
           }
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Accept Android SDK licenses
+        run: yes | sdkmanager --licenses > /dev/null
       - name: Install Android 17 SDK
         run: sdkmanager "platforms;android-37" "build-tools;36.0.0"
       - name: Set up JDK 17
