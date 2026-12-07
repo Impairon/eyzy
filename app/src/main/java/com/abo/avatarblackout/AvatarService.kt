@@ -422,7 +422,7 @@ class AvatarService : AccessibilityService(), ProfileEditorHost {
 
     private fun saveEditableRects(rects: List<Rect>) {
         if (profileCreationId != null) {
-            profileEditor.setRects(rects)
+            profileEditor.replaceRects(rects)
             cachedProfileRects = null
             cachedProfilePackage = ""
         } else if (profileRects().isNotEmpty() && manualRects().isEmpty()) {
@@ -903,7 +903,7 @@ class AvatarService : AccessibilityService(), ProfileEditorHost {
                     saveProfileRects(legacyProfileRects)
                     Prefs.clearManualHideRects(this, profileId(), orientationKey())
                     if (profileCreationId != null && profileCreationPackage == activePackage) {
-                        profileEditor.setRects(legacyProfileRects)
+                        profileEditor.replaceRects(legacyProfileRects)
                     }
                     currentProfileRects = legacyProfileRects
                 }

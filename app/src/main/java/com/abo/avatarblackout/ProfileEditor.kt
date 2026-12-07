@@ -68,7 +68,7 @@ internal class ProfileEditor(private val host: ProfileEditorHost) {
         host.invalidateProfileCache()
     }
 
-    fun setRects(values: List<Rect>) {
+    fun replaceRects(values: List<Rect>) {
         rects = values.map { Rect(it) }.toMutableList()
     }
 
