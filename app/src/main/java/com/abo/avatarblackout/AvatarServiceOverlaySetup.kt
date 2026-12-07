@@ -42,7 +42,7 @@ internal fun AvatarService.ensureOverlay() {
     }
 }
 
-private fun AvatarService.addOverlay() {
+internal fun AvatarService.addOverlay() {
     val v = OverlayView(this, this)
     val lp = WindowManager.LayoutParams(
         WindowManager.LayoutParams.MATCH_PARENT,

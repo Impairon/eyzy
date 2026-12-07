@@ -57,8 +57,6 @@ internal fun AvatarService.saveProfileRectsInternal(rects: List<Rect>) {
     cachedProfilePackage = ""
 }
 
-private var cachedKeyboardTop: Int? = null
-private var cachedKeyboardTopTime = 0L
 
 internal fun AvatarService.keyboardTop(): Int? {
     // Cache for 100ms so multiple manualDisplayRect calls in one scan don't re-query windows

@@ -96,6 +96,8 @@ class AvatarService : AccessibilityService(), ProfileEditorHost {
     internal var cachedProfileRects: List<Rect>? = null
     internal var cachedProfilePackage = ""
     internal var cachedManualRects: List<Rect>? = null
+    internal var cachedKeyboardTop: Int? = null
+    internal var cachedKeyboardTopTime = 0L
     internal var cachedHasProfile = false
     internal var cachedHasProfilePackage = ""
     private val headsetAnnouncer by lazy(LazyThreadSafetyMode.NONE) {
@@ -157,7 +159,7 @@ class AvatarService : AccessibilityService(), ProfileEditorHost {
      * User-authored text, descriptions, hints, and labels are never read or stored.
      */
     override var lastExportWasUnsupported = false
-        private set
+        internal set
 
     override fun exportAccessibilityTree(): File? = exportAccessibilityTreeInternal()
 

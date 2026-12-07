@@ -141,7 +141,7 @@ internal fun AvatarService.scanNow(): Boolean {
             activePackage = detectedPackage
             invalidateProfileCache()
             if (hasProfileCached()) Prefs.setManualHideVisible(this, true)
-            Log.d(TAG, "foreground package changed to $activePackage")
+            Log.d(AvatarService.TAG, "foreground package changed to $activePackage")
         }
         val out = ArrayList<OverlayItem>()
         val hasActiveProfile = hasProfileCached()
