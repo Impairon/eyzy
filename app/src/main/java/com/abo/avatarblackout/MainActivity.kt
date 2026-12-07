@@ -58,34 +58,34 @@ import androidx.fragment.app.FragmentActivity
 
 class MainActivity : FragmentActivity() {
     // The app requests approximate location only; GPS_PROVIDER requires fine permission.
-    private val locationProviders = listOf(LocationManager.NETWORK_PROVIDER)
+    internal val locationProviders = listOf(LocationManager.NETWORK_PROVIDER)
     // Swizy's violet identity: deep plum surfaces keep the accent vivid without glare.
-    private val purple = Color.rgb(139, 92, 246) // #8B5CF6
+    internal val purple = Color.rgb(139, 92, 246) // #8B5CF6
     private val backgroundColor = Color.rgb(17, 14, 27) // #110E1B
     private val panel = Color.rgb(27, 23, 42) // #1B172A
-    private val panelRaised = Color.rgb(39, 33, 58) // #27213A
-    private val border = Color.rgb(65, 55, 91) // #41375B
-    private val secondary = Color.rgb(190, 181, 211) // soft lavender
-    private lateinit var content: LinearLayout
+    internal val panelRaised = Color.rgb(39, 33, 58) // #27213A
+    internal val border = Color.rgb(65, 55, 91) // #41375B
+    internal val secondary = Color.rgb(190, 181, 211) // soft lavender
+    internal lateinit var content: LinearLayout
     private lateinit var menu: LinearLayout
-    private lateinit var pageTitle: TextView
+    internal lateinit var pageTitle: TextView
     private lateinit var root: FrameLayout
     private lateinit var mainScrollView: ScrollView
     private var savedScrollY = 0
     private lateinit var navigationBar: LinearLayout
     private val navigationItems = mutableListOf<Pair<Int, TextView>>()
-    private var currentPage = 0
+    internal var currentPage = 0
     private var pageBeforeSettings = 0
     private var settingsButton: ImageButton? = null
-    private var prayerRequestInFlight = false
-    private val prayerRepository by lazy { PrayerRepository() }
-    private var prayerRequestId = 0L
-    private var monthlyPrayerRequestId = 0L
-    private var monthlyPrayerRequestKey: String? = null
-    private var prayerCountdownRunnable: Runnable? = null
-    private var activeLocationListener: LocationListener? = null
-    private var travelLocationListener: LocationListener? = null
-    private var pendingTravelCoordinates: Pair<Double, Double>? = null
+    internal var prayerRequestInFlight = false
+    internal val prayerRepository by lazy { PrayerRepository() }
+    internal var prayerRequestId = 0L
+    internal var monthlyPrayerRequestId = 0L
+    internal var monthlyPrayerRequestKey: String? = null
+    internal var prayerCountdownRunnable: Runnable? = null
+    internal var activeLocationListener: LocationListener? = null
+    internal var travelLocationListener: LocationListener? = null
+    internal var pendingTravelCoordinates: Pair<Double, Double>? = null
     private var unlockedThisSession = false
     private var lockPromptActive = false
     private var deviceCredentialLauncherActive = false
@@ -110,7 +110,7 @@ class MainActivity : FragmentActivity() {
     private var displayRotation = Surface.ROTATION_0
     private var accelSensor: Sensor? = null
     private var magSensor: Sensor? = null
-    private val prayerLabels = linkedMapOf(
+    internal val prayerLabels = linkedMapOf(
         "Fajr" to "Fajr",
         "Sunrise" to "Sunrise",
         "Dhuhr" to "Dhuhr",
@@ -158,10 +158,10 @@ class MainActivity : FragmentActivity() {
         }
     }
 
-    private fun translate(value: String): String =
+    internal fun translate(value: String): String =
         UiText.translate(value, currentAppLanguage(), this)
 
-    private fun localizeTree(view: View, language: String = currentAppLanguage()) {
+    internal fun localizeTree(view: View, language: String = currentAppLanguage()) {
         if (view is TextView && view.tag != USER_CONTENT_TAG) {
             view.text = UiText.translate(view.text.toString(), language, this)
             if (view is EditText) {
@@ -613,7 +613,7 @@ class MainActivity : FragmentActivity() {
     }
 
     private val accelMagListener = object : SensorEventListener {
-        private val gravity = FloatArray(3)
+        internal val gravity = FloatArray(3)
         private val geomagnetic = FloatArray(3)
         private var hasGravity = false
         private var hasGeomagnetic = false
@@ -785,7 +785,7 @@ class MainActivity : FragmentActivity() {
         navigationItems.add(page to item)
     }
 
-    private fun refreshNavigation() {
+    internal fun refreshNavigation() {
         if (!::navigationBar.isInitialized) return
         navigationItems.forEach { (page, item) ->
             val selected = currentPage == page || (currentPage == 3 && page == 2)
@@ -795,7 +795,7 @@ class MainActivity : FragmentActivity() {
         if (::pageTitle.isInitialized) pageTitle.text = translate(pageTitle.text.toString())
     }
 
-    private fun openPage(
+    internal fun openPage(
         page: Int,
         preserveScroll: Boolean = false,
         restoreScrollY: Int? = null
@@ -1686,574 +1686,6 @@ class MainActivity : FragmentActivity() {
         }
     }
 
-    private fun nextPrayerCountdownCard(activePage: Int): View = card("Next prayer") {
-        val nextName = TextView(this).apply { textSize = 22f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(purple) }
-        val remaining = TextView(this).apply { textSize = 13f; gravity = Gravity.CENTER; setTextColor(secondary) }
-        it.addView(nextName)
-        it.addView(remaining)
-        val rawTimes = if (Prefs.prayerDate(this) == todayKey()) parsePrayerTimesRaw(Prefs.prayerTimes(this)) else emptyMap()
-        val tick = object : Runnable {
-            override fun run() {
-                if (currentPage != activePage || isFinishing || isDestroyed) return
-                val next = PrayerTimeMath.nextPrayer(System.currentTimeMillis(), rawTimes)
-                if (next == null) {
-                    nextName.text = translate("Prayer times unavailable")
-                    remaining.text = translate("Refresh your location to calculate prayer times.")
-                } else {
-                    nextName.text = translate(next.first)
-                    val seconds = ((next.second - System.currentTimeMillis()).coerceAtLeast(0L) / 1000L)
-                    remaining.text = String.format(Locale.getDefault(), "%02d:%02d:%02d", seconds / 3600, (seconds % 3600) / 60, seconds % 60)
-                }
-                Handler(Looper.getMainLooper()).postDelayed(this, 1000L)
-            }
-        }
-        prayerCountdownRunnable = tick
-        tick.run()
-    }
-
-    private fun showPrayers() {
-        prayerCountdownRunnable?.let { Handler(Looper.getMainLooper()).removeCallbacks(it) }
-        prayerCountdownRunnable = null
-        pageTitle.text = "Prayers"
-        content.removeAllViews()
-        val qiblaAction = actionButton("Open Qibla compass")
-        qiblaAction.setOnClickListener { openPage(3) }
-        content.addView(qiblaAction)
-        val date = todayKey()
-        if (Prefs.prayerDate(this) != date) {
-            cachedTodayPrayerTimesFromMonth()?.let { Prefs.setPrayerCache(this, date, it.toString()) }
-        }
-        val times = parsePrayerTimes(Prefs.prayerTimes(this))
-        content.addView(nextPrayerCountdownCard(2))
-        val timesCard = card("Today's prayer times") {
-            val dateText = TextView(this).apply {
-                text = if (Prefs.prayerDate(this@MainActivity) == date) displayDate() else "No current schedule cached"
-                textSize = 14f
-                setTextColor(secondary)
-                setPadding(0, dp(6), 0, dp(10))
-            }
-            it.addView(dateText)
-            if (times.isEmpty()) {
-                addText(it, "Set a location below and refresh. The last saved schedule remains available offline.")
-            } else {
-                times.forEach { (name, value) ->
-                    val row = LinearLayout(this).apply {
-                        gravity = Gravity.CENTER_VERTICAL
-                        setPadding(0, dp(4), 0, dp(4))
-                    }
-                    row.addView(TextView(this).apply {
-                        text = name
-                        textSize = 16f
-                        setTextColor(Color.WHITE)
-                    }, LinearLayout.LayoutParams(0, dp(42), 1f))
-                    row.addView(TextView(this).apply {
-                        text = value
-                        textSize = 17f
-                        typeface = Typeface.DEFAULT_BOLD
-                        setTextColor(purple)
-                    })
-                    it.addView(row)
-                }
-            }
-        }
-        content.addView(timesCard)
-        content.addView(monthlyPrayerCard())
-        if (Prefs.prayerMonth(this) != currentMonthCacheKey()) {
-            val cachedLat = Prefs.latitude(this).toDoubleOrNull()
-            val cachedLon = Prefs.longitude(this).toDoubleOrNull()
-            if (cachedLat != null && cachedLon != null) fetchMonthlyPrayerTimesFor(cachedLat, cachedLon)
-        }
-        content.addView(card("Location and updates") {
-            addText(it, "This month's timetable is saved on this device. After its first download, daily prayer times load offline without GPS. Internet is needed again when the month, location, or calculation method changes.")
-            addText(it, "Travel mode checks your location while the app is open and refreshes after a move of about 20 km. It does not track you in the background.")
-            val gps = Switch(this).apply {
-                text = "Use device location"
-                textSize = 16f
-                setTextColor(Color.WHITE)
-                isChecked = Prefs.useGps(this@MainActivity)
-            }
-            it.addView(gps)
-            val travel = Switch(this).apply {
-                text = "Travel mode (refresh when city changes)"
-                textSize = 15f
-                setTextColor(Color.WHITE)
-                isChecked = Prefs.travelMode(this@MainActivity)
-                setOnCheckedChangeListener { _, checked ->
-                    Prefs.setTravelMode(this@MainActivity, checked)
-                    if (checked && Prefs.useGps(this@MainActivity)) {
-                        if (hasLocationPermission()) {
-                            maybeRefreshForTravel(force = true)
-                            startTravelLocationUpdates()
-                        } else {
-                            updatePrayerTimes(true, "", "")
-                        }
-                    } else {
-                        stopTravelLocationUpdates()
-                    }
-                }
-            }
-            it.addView(travel)
-            val latitude = EditText(this).apply {
-                hint = "Latitude, e.g. 30.0444"
-                setText(Prefs.latitude(this@MainActivity))
-                inputType = android.text.InputType.TYPE_CLASS_NUMBER or
-                    android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL or
-                    android.text.InputType.TYPE_NUMBER_FLAG_SIGNED
-                setTextColor(Color.WHITE)
-                setHintTextColor(secondary)
-            }
-            val longitude = EditText(this).apply {
-                hint = "Longitude, e.g. 31.2357"
-                setText(Prefs.longitude(this@MainActivity))
-                inputType = android.text.InputType.TYPE_CLASS_NUMBER or
-                    android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL or
-                    android.text.InputType.TYPE_NUMBER_FLAG_SIGNED
-                setTextColor(Color.WHITE)
-                setHintTextColor(secondary)
-            }
-            it.addView(latitude)
-            it.addView(longitude)
-            fun updateLocationInputs() {
-                val manual = !gps.isChecked
-                latitude.visibility = if (manual) View.VISIBLE else View.GONE
-                longitude.visibility = if (manual) View.VISIBLE else View.GONE
-            }
-            gps.setOnCheckedChangeListener { _, checked ->
-                Prefs.setUseGps(this@MainActivity, checked)
-                updateLocationInputs()
-                if (!checked) {
-                    stopTravelLocationUpdates()
-                } else if (Prefs.travelMode(this@MainActivity)) {
-                    if (hasLocationPermission()) {
-                        maybeRefreshForTravel(force = true)
-                        startTravelLocationUpdates()
-                    } else {
-                        updatePrayerTimes(true, "", "")
-                    }
-                }
-            }
-            updateLocationInputs()
-            val refresh = actionButton("Update prayer times")
-            refresh.setOnClickListener {
-                Prefs.setUseGps(this, gps.isChecked)
-                updatePrayerTimes(gps.isChecked, latitude.text.toString(), longitude.text.toString())
-            }
-            it.addView(refresh)
-        })
-        if (Prefs.prayerDate(this) != date) {
-            val cachedLat = Prefs.latitude(this).toDoubleOrNull()
-            val cachedLon = Prefs.longitude(this).toDoubleOrNull()
-            if (cachedLat != null && cachedLon != null) {
-                // Prefer the saved coordinates. A daily date rollover must not force a GPS fix.
-                if (Prefs.prayerMonth(this) != currentMonthCacheKey()) {
-                    fetchMonthlyPrayerTimesFor(cachedLat, cachedLon)
-                } else {
-                    fetchPrayerTimesFor(cachedLat, cachedLon)
-                }
-            } else {
-                // GPS is only needed for the initial location, or when the user requests it.
-                updatePrayerTimes(Prefs.useGps(this), Prefs.latitude(this), Prefs.longitude(this))
-            }
-        }
-        if (Prefs.travelMode(this) && Prefs.useGps(this)) {
-            maybeRefreshForTravel()
-            startTravelLocationUpdates()
-        } else {
-            stopTravelLocationUpdates()
-        }
-        localizeTree(content)
-        refreshNavigation()
-    }
-
-    private fun hasLocationPermission(): Boolean =
-        checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-
-    private fun updatePrayerTimes(useGps: Boolean, latitudeText: String, longitudeText: String) {
-        if (useGps && !hasLocationPermission()) {
-            requestPermissions(
-                arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION),
-                LOCATION_REQUEST
-            )
-            return
-        }
-        val coordinates = if (useGps) currentLocation() else {
-            val lat = latitudeText.toDoubleOrNull()
-            val lon = longitudeText.toDoubleOrNull()
-            if (lat == null || lon == null || lat !in -90.0..90.0 || lon !in -180.0..180.0) {
-                Toast.makeText(this, translate("Enter valid latitude and longitude"), Toast.LENGTH_LONG).show()
-                return
-            }
-            lat to lon
-        }
-        if (coordinates == null) {
-            requestCurrentLocation()
-            return
-        }
-        fetchPrayerTimesFor(coordinates.first, coordinates.second)
-    }
-
-    private fun fetchPrayerTimesFor(
-        latitude: Double,
-        longitude: Double,
-        force: Boolean = false,
-        fetchMonthlyAfter: Boolean = true
-    ) {
-        if (prayerRequestInFlight && !force) return
-        if (force) {
-            prayerRequestId++
-            prayerRequestInFlight = false
-        }
-        prayerRequestInFlight = true
-        val requestId = ++prayerRequestId
-        val method = Prefs.prayerMethod(this)
-        Toast.makeText(this, translate("Updating prayer times…"), Toast.LENGTH_SHORT).show()
-        thread(name = "prayer-update") {
-            val result = prayerRepository.daily(
-                SimpleDateFormat("dd-MM-yyyy", Locale.US).format(Date()),
-                latitude, longitude, method, Prefs.asrSchool(this)
-            )
-            runOnUiThread {
-                if (requestId != prayerRequestId) return@runOnUiThread
-                prayerRequestInFlight = false
-                pendingTravelCoordinates = null
-                if (isFinishing || isDestroyed) return@runOnUiThread
-                when (result) {
-                    is FetchResult.Ok -> {
-                        Prefs.setCoordinates(this, latitude.toString(), longitude.toString())
-                        Prefs.setPrayerCache(this, todayKey(), result.value.toString())
-                        if (fetchMonthlyAfter) fetchMonthlyPrayerTimesFor(latitude, longitude)
-                        if (currentPage == 2) showPrayers()
-                        Toast.makeText(this, translate("Prayer times updated"), Toast.LENGTH_SHORT).show()
-                    }
-                    is FetchResult.HttpError -> {
-                        val message = if (result.code == 429) {
-                            "Prayer service is temporarily limiting requests. Try again shortly."
-                        } else {
-                            "Prayer service returned an error. Cached times remain available."
-                        }
-                        Toast.makeText(this, translate(message), Toast.LENGTH_LONG).show()
-                    }
-                    is FetchResult.NetworkError ->
-                        Toast.makeText(this, translate("No internet connection. Cached times remain available."), Toast.LENGTH_LONG).show()
-                    FetchResult.BadPayload ->
-                        Toast.makeText(this, translate("Prayer service returned invalid data. Cached times remain available."), Toast.LENGTH_LONG).show()
-                }
-            }
-        }
-    }
-
-    private fun requestCurrentLocation() {
-        if (activeLocationListener != null) return
-        if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), LOCATION_REQUEST)
-            return
-        }
-        val manager = getSystemService(LOCATION_SERVICE) as LocationManager
-        val providers = locationProviders
-            .filter { runCatching { manager.isProviderEnabled(it) }.getOrDefault(false) }
-        if (providers.isEmpty()) {
-            Toast.makeText(this, translate("Enable location services or enter coordinates."), Toast.LENGTH_LONG).show()
-            return
-        }
-
-        Toast.makeText(this, translate("Finding your location…"), Toast.LENGTH_SHORT).show()
-        val listener = object : LocationListener {
-            override fun onLocationChanged(location: Location) {
-                if (activeLocationListener !== this) return
-                activeLocationListener = null
-                runCatching { manager.removeUpdates(this) }
-                fetchPrayerTimesFor(location.latitude, location.longitude)
-            }
-        }
-        activeLocationListener = listener
-        var requested = false
-        providers.forEach { provider ->
-            if (runCatching {
-                manager.requestLocationUpdates(provider, 0L, 0f, listener, Looper.getMainLooper())
-                true
-            }.getOrDefault(false)) {
-                requested = true
-            }
-        }
-        if (!requested) {
-            activeLocationListener = null
-            Toast.makeText(this, translate("Location unavailable. Enter coordinates instead."), Toast.LENGTH_LONG).show()
-            return
-        }
-
-        Handler(Looper.getMainLooper()).postDelayed({
-            if (activeLocationListener === listener) {
-                activeLocationListener = null
-                runCatching { manager.removeUpdates(listener) }
-                Toast.makeText(this, translate("Location unavailable. Enter coordinates instead."), Toast.LENGTH_LONG).show()
-            }
-        }, 15_000L)
-    }
-
-    private fun startTravelLocationUpdates() {
-        if (travelLocationListener != null ||
-            !Prefs.travelMode(this) ||
-            !Prefs.useGps(this) ||
-            !hasLocationPermission()
-        ) return
-        if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) return
-
-        val manager = getSystemService(LOCATION_SERVICE) as LocationManager
-        val providers = locationProviders
-            .filter { runCatching { manager.isProviderEnabled(it) }.getOrDefault(false) }
-        if (providers.isEmpty()) return
-
-        val listener = object : LocationListener {
-            override fun onLocationChanged(location: Location) {
-                if (travelLocationListener !== this ||
-                    !Prefs.travelMode(this@MainActivity) ||
-                    !Prefs.useGps(this@MainActivity)
-                ) return
-                if (!location.latitude.isFinite() || !location.longitude.isFinite() ||
-                    location.latitude !in -90.0..90.0 || location.longitude !in -180.0..180.0
-                ) return
-                if (location.hasAccuracy() && location.accuracy > 20_000f) return
-
-                val oldLat = Prefs.latitude(this@MainActivity).toDoubleOrNull()
-                val oldLon = Prefs.longitude(this@MainActivity).toDoubleOrNull()
-                val movedEnough = if (oldLat == null || oldLon == null) true else {
-                    val distance = FloatArray(1)
-                    Location.distanceBetween(
-                        oldLat, oldLon, location.latitude, location.longitude, distance
-                    )
-                    PrayerTimeMath.shouldRefreshAfterTravel(distance[0])
-                }
-                if (movedEnough) {
-                    // Keep the last successful location/cache intact until the new
-                    // city's daily timings have actually been fetched.
-                    refreshForTravelLocation(location.latitude, location.longitude)
-                }
-            }
-        }
-
-        travelLocationListener = listener
-        var requested = false
-        providers.forEach { provider ->
-            if (runCatching {
-                manager.requestLocationUpdates(
-                    provider, 5 * 60_000L, 10_000f, listener, Looper.getMainLooper()
-                )
-                true
-            }.getOrDefault(false)) requested = true
-        }
-        if (!requested) travelLocationListener = null
-    }
-
-    private fun stopTravelLocationUpdates() {
-        val listener = travelLocationListener ?: return
-        travelLocationListener = null
-        runCatching {
-            (getSystemService(LOCATION_SERVICE) as LocationManager).removeUpdates(listener)
-        }
-    }
-
-    private fun currentLocation(): Pair<Double, Double>? {
-        if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            return null
-        }
-        val manager = getSystemService(LOCATION_SERVICE) as LocationManager
-        val providers = locationProviders
-        return providers.asSequence().mapNotNull { provider ->
-            runCatching { manager.getLastKnownLocation(provider) }.getOrNull()
-        }.maxByOrNull { it.time }?.let { it.latitude to it.longitude }
-    }
-
-    private fun currentMonthCacheKey(): String {
-        val month = SimpleDateFormat("yyyy-MM", Locale.US).format(Date())
-        val lat = Prefs.latitude(this).toDoubleOrNull() ?: return month + "|unknown"
-        val lon = Prefs.longitude(this).toDoubleOrNull() ?: return month + "|unknown"
-        return month + "|" + String.format(Locale.US, "%.2f", lat) + "|" +
-            String.format(Locale.US, "%.2f", lon) + "|" + Prefs.prayerMethod(this) + "|" + Prefs.asrSchool(this)
-    }
-
-    private fun monthlyPrayerCard(): View = card("Monthly prayer timetable") { body ->
-        addText(body, "The current month's timetable is saved on this device and remains available offline.")
-        val monthTitle = TextView(this).apply {
-            text = SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(Date())
-            textSize = 14f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(purple)
-            setPadding(0, dp(4), 0, dp(10))
-        }
-        body.addView(monthTitle)
-        val cacheMatchesCurrentLocation = Prefs.prayerMonth(this) == currentMonthCacheKey()
-        val rows = if (cacheMatchesCurrentLocation) parseMonthlyPrayerTimes(Prefs.prayerMonthTimes(this)) else emptyList()
-        if (rows.isEmpty()) {
-            addText(body, "No monthly timetable cached yet. Connect once to download it.")
-        } else {
-            val table = TableLayout(this)
-            fun addTableRow(values: List<String>, header: Boolean) {
-                val row = TableRow(this)
-                values.forEachIndexed { index, value ->
-                    val cell = TextView(this).apply {
-                        text = value
-                        textSize = if (header) 11f else 12f
-                        typeface = if (header) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-                        setTextColor(if (header) purple else Color.WHITE)
-                        gravity = Gravity.CENTER
-                        setPadding(dp(3), dp(8), dp(3), dp(8))
-                        if (header) setBackgroundColor(panelRaised)
-                    }
-                    row.addView(cell, TableRow.LayoutParams(
-                        if (index == 0) dp(42) else dp(62), dp(40)
-                    ))
-                }
-                table.addView(row)
-                if (!header) {
-                    table.addView(View(this).apply { setBackgroundColor(border) },
-                        TableLayout.LayoutParams(-1, dp(1)))
-                }
-            }
-            addTableRow(listOf("Date", "Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"), true)
-            rows.forEach { addTableRow(it, false) }
-            val horizontal = HorizontalScrollView(this).apply {
-                isHorizontalScrollBarEnabled = true
-                addView(table)
-            }
-            body.addView(horizontal, LinearLayout.LayoutParams(-1, -2))
-        }
-    }
-
-    private fun parseMonthlyPrayerTimes(json: String): List<List<String>> {
-        if (json.isBlank()) return emptyList()
-        return runCatching {
-            val data = org.json.JSONArray(json)
-            (0 until data.length()).mapNotNull { index ->
-                val day = data.optJSONObject(index) ?: return@mapNotNull null
-                val date = day.optJSONObject("date")?.optJSONObject("gregorian")
-                val timings = day.optJSONObject("timings") ?: return@mapNotNull null
-                listOf(date?.optString("day").orEmpty().ifBlank { (index + 1).toString() }) +
-                    listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha").map { formatPrayerTime(timings.optString(it).substringBefore(" ").take(5)) }
-            }
-        }.getOrDefault(emptyList())
-    }
-
-    private fun cachedTodayPrayerTimesFromMonth(): JSONObject? {
-        if (Prefs.prayerMonth(this) != currentMonthCacheKey()) return null
-        val today = SimpleDateFormat("dd-MM-yyyy", Locale.US).format(Date())
-        return runCatching {
-            val data = org.json.JSONArray(Prefs.prayerMonthTimes(this))
-            for (index in 0 until data.length()) {
-                val day = data.optJSONObject(index) ?: continue
-                val gregorian = day.optJSONObject("date")?.optJSONObject("gregorian")
-                if (gregorian?.optString("date") != today) continue
-                val timings = day.optJSONObject("timings") ?: return@runCatching null
-                val cached = JSONObject()
-                prayerLabels.keys.forEach { name ->
-                    val raw = timings.optString(name).substringBefore(" ").take(5)
-                    if (raw.matches(Regex("\\d{2}:\\d{2}"))) cached.put(name, raw)
-                }
-                val required = listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha")
-                return@runCatching cached.takeIf { values -> required.all { values.has(it) } }
-            }
-            null
-        }.getOrNull()
-    }
-
-    private fun fetchMonthlyPrayerTimesFor(latitude: Double, longitude: Double) {
-        val cacheKey = currentMonthCacheKey()
-        if (Prefs.prayerMonth(this) == cacheKey || monthlyPrayerRequestKey == cacheKey) return
-        monthlyPrayerRequestKey = cacheKey
-        val requestId = ++monthlyPrayerRequestId
-        val year = SimpleDateFormat("yyyy", Locale.US).format(Date())
-        val month = SimpleDateFormat("M", Locale.US).format(Date())
-        val method = Prefs.prayerMethod(this)
-        val school = Prefs.asrSchool(this)
-        thread(name = "prayer-month-update") {
-            val result = prayerRepository.monthly(year, month, latitude, longitude, method, school)
-            runOnUiThread {
-                if (requestId != monthlyPrayerRequestId) {
-                    if (monthlyPrayerRequestKey == cacheKey) monthlyPrayerRequestKey = null
-                    return@runOnUiThread
-                }
-                monthlyPrayerRequestKey = null
-                if (isFinishing || isDestroyed) return@runOnUiThread
-                if (result is FetchResult.Ok) {
-                    Prefs.setPrayerMonthCache(this, cacheKey, result.value.toString())
-                    val todayTimes = cachedTodayPrayerTimesFromMonth()
-                    if (todayTimes != null) {
-                        Prefs.setPrayerCache(this, todayKey(), todayTimes.toString())
-                    } else if (Prefs.prayerDate(this) != todayKey()) {
-                        fetchPrayerTimesFor(latitude, longitude, fetchMonthlyAfter = false)
-                    }
-                    if (currentPage == 2) showPrayers()
-                } else if (Prefs.prayerDate(this) != todayKey()) {
-                    fetchPrayerTimesFor(latitude, longitude, fetchMonthlyAfter = false)
-                }
-            }
-        }
-    }
-
-    private fun maybeRefreshForTravel(force: Boolean = false) {
-        if (!Prefs.travelMode(this) || !Prefs.useGps(this) || !hasLocationPermission()) return
-        if (force) { requestCurrentLocation(); return }
-        val location = currentLocation() ?: return
-        val oldLat = Prefs.latitude(this).toDoubleOrNull()
-        val oldLon = Prefs.longitude(this).toDoubleOrNull()
-        val distance = if (oldLat == null || oldLon == null) null else
-            distanceForTravel(oldLat, oldLon, location.first, location.second)
-        val moved = distance == null || PrayerTimeMath.shouldRefreshAfterTravel(distance)
-        if (moved) refreshForTravelLocation(location.first, location.second)
-    }
-
-    private fun refreshForTravelLocation(latitude: Double, longitude: Double) {
-        val pending = pendingTravelCoordinates
-        if (pending != null &&
-            distanceForTravel(pending.first, pending.second, latitude, longitude) < 5_000f
-        ) return
-        pendingTravelCoordinates = latitude to longitude
-        // The new coordinates are persisted only after the daily request succeeds.
-        fetchPrayerTimesFor(latitude, longitude, force = true)
-    }
-
-    private fun distanceForTravel(
-        oldLatitude: Double?, oldLongitude: Double?, newLatitude: Double, newLongitude: Double
-    ): Float {
-        if (oldLatitude == null || oldLongitude == null) return Float.POSITIVE_INFINITY
-        val distance = FloatArray(1)
-        Location.distanceBetween(oldLatitude, oldLongitude, newLatitude, newLongitude, distance)
-        return distance[0]
-    }
-
-    private fun parsePrayerTimesRaw(json: String): Map<String, String> {
-        if (json.isBlank()) return emptyMap()
-        return runCatching {
-            val obj = JSONObject(json)
-            prayerLabels.keys.mapNotNull { key ->
-                obj.optString(key).substringBefore(" ").takeIf { it.matches(Regex("\\d{2}:\\d{2}")) }?.let { key to it }
-            }.toMap()
-        }.getOrDefault(emptyMap())
-    }
-
-    private fun parsePrayerTimes(json: String): Map<String, String> {
-        if (json.isBlank()) return emptyMap()
-        return runCatching {
-            val objectJson = JSONObject(json)
-            prayerLabels.mapNotNull { (key, label) ->
-                objectJson.optString(key).takeIf { it.isNotBlank() }?.let {
-                    label to formatPrayerTime(it.substringBefore(" "))
-                }
-            }.toMap()
-        }.getOrDefault(emptyMap())
-    }
-
-    private fun todayKey() = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-    private fun displayDate() = SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()).format(Date())
-
-    private fun formatPrayerTime(value: String): String {
-        if (Prefs.prayer24Hour(this)) return value
-        return runCatching {
-            val input = SimpleDateFormat("HH:mm", Locale.US)
-            val output = SimpleDateFormat("h:mm a", Locale.getDefault())
-            output.format(input.parse(value)!!)
-        }.getOrDefault(value)
-    }
-
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == LOCATION_REQUEST && hasLocationPermission()) {
@@ -2265,7 +1697,7 @@ class MainActivity : FragmentActivity() {
         }
     }
 
-    private fun card(title: String, body: (LinearLayout) -> Unit): View {
+    internal fun card(title: String, body: (LinearLayout) -> Unit): View {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(14), dp(16), dp(14))
@@ -2291,7 +1723,7 @@ class MainActivity : FragmentActivity() {
         return wrapper
     }
 
-    private fun addText(parent: LinearLayout, text: String) {
+    internal fun addText(parent: LinearLayout, text: String) {
         parent.addView(TextView(this).apply {
             this.text = translate(text)
             textSize = 14f
@@ -2334,7 +1766,7 @@ class MainActivity : FragmentActivity() {
         parent.addView(slider, LinearLayout.LayoutParams(-1, dp(42)))
     }
 
-    private fun actionButton(text: String) = Button(this).apply {
+    internal fun actionButton(text: String) = Button(this).apply {
         this.text = translate(text)
         isAllCaps = false
         minHeight = dp(48)
@@ -2359,7 +1791,7 @@ class MainActivity : FragmentActivity() {
 
     private fun optionAdapter(values: Array<String>) =
         object : ArrayAdapter<String>(this, 0, values) {
-            private fun row(position: Int) = TextView(this@MainActivity).apply {
+            internal fun row(position: Int) = TextView(this@MainActivity).apply {
                 text = translate(values[position])
                 textSize = 15f
                 setTextColor(Color.WHITE)
@@ -2382,7 +1814,7 @@ class MainActivity : FragmentActivity() {
             ): View = row(position)
         }
 
-    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+    internal fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
     private fun rounded(color: Int, radiusDp: Int) =
         GradientDrawable().apply {
