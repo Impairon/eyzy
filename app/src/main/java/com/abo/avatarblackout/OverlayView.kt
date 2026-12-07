@@ -114,7 +114,7 @@ import android.view.View
                         if (index >= 0 && offset != null) {
                             val areas = host.editableDisplayRects()
                             val area = areas.getOrNull(index) ?: return true
-                            host.movingPreview = host.manualStoredRect(areaAtTouch(
+                            host.movingPreview = host.manualStoredRect(host.areaAtTouch(
                                 area,
                                 screenX, screenY, offset
                             ), index)
@@ -162,7 +162,7 @@ import android.view.View
                         if (index >= 0 && offset != null) {
                             val areas = host.editableDisplayRects()
                             val area = areas.getOrNull(index) ?: return true
-                            host.resizingPreview = host.manualStoredRect(resizedArea(
+                            host.resizingPreview = host.manualStoredRect(host.resizedArea(
                                 area,
                                 screenX, screenY, offset
                             ), index)
@@ -194,7 +194,7 @@ import android.view.View
                     val start = host.selectionStart
                     if (start != null) {
                         selectionEnd = screenX to screenY
-                        finishManualSelection(Rect(
+                        host.finishManualSelection(Rect(
                             minOf(start.first, screenX).toInt(),
                             minOf(start.second, screenY).toInt(),
                             maxOf(start.first, screenX).toInt(),
