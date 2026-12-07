@@ -159,17 +159,34 @@ internal class ScreenScanner(
             }
         }
     
-        /** Contact rows expose a name and a secondary status/metadata label; section shortcuts do not. */
-        private fun hasContactRowContent(node: AccessibilityNodeInfo, depth: Int): Boolean {
+        /**
+         * Identify Telegram contact rows from their widget structure only.
+         * Never read text/content descriptions just to decide whether a row is a contact.
+         */
+        private fun hasContactRowStructure(node: AccessibilityNodeInfo, depth: Int): Boolean {
             if (depth > 8 || !node.isVisibleToUser) return false
-            var labels = if (!node.text.isNullOrBlank()) 1 else 0
-            if (labels >= 2) return true
+            if (node.className?.toString() == "android.widget.CheckBox") {
+                var hasAvatarView = false
+                var textViewCount = 0
+                var hasSwitch = false
+                for (i in 0 until node.childCount) {
+                    val child = node.getChild(i) ?: continue
+                    try {
+                        when (child.className?.toString()) {
+                            "android.view.View" -> hasAvatarView = true
+                            "android.widget.TextView" -> textViewCount++
+                            "android.widget.Switch" -> hasSwitch = true
+                        }
+                    } finally {
+                        recycleNode(child)
+                    }
+                }
+                if (hasAvatarView && textViewCount >= 2 && hasSwitch) return true
+            }
             for (i in 0 until node.childCount) {
                 val child = node.getChild(i) ?: continue
                 try {
-                    if (hasContactRowContent(child, depth + 1)) return true
-                    if (!child.text.isNullOrBlank()) labels++
-                    if (labels >= 2) return true
+                    if (hasContactRowStructure(child, depth + 1)) return true
                 } finally {
                     recycleNode(child)
                 }
@@ -184,7 +201,7 @@ internal class ScreenScanner(
          * full circle at the clipped edge and let the row/list intersection clip the overlay.
          */
         private fun telegramRow(c: AccessibilityNodeInfo, list: Rect, out: MutableList<OverlayItem>) {
-            if (!c.isVisibleToUser || c.childCount == 0 || !hasContactRowContent(c, 0)) return
+            if (!c.isVisibleToUser || c.childCount == 0 || !hasContactRowStructure(c, 0)) return
             val row = Rect().also { c.getBoundsInScreen(it) }
             if (row.isEmpty || row.width() < context.resources.displayMetrics.widthPixels * 0.9f) return
     
