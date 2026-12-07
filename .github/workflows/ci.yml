@@ -10,6 +10,7 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      # Privacy validation must fail before Gradle or APK work starts.
       - name: Block private UI dumps
         run: |
           python3 tools/check_fixtures.py app/src/test/resources/fixtures
