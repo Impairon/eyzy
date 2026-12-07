@@ -244,10 +244,18 @@ class MainActivity : FragmentActivity() {
         super.onDestroy()
     }
 
+    private var hasResumedOnce = false
+
     override fun onResume() {
         super.onResume()
         if (::content.isInitialized) {
-            openPage(currentPage, preserveScroll = true, restoreScrollY = savedScrollY)
+            // showShell() already builds the initial page in onCreate().
+            // Avoid rebuilding the same screen immediately on the first resume.
+            if (hasResumedOnce) {
+                openPage(currentPage, preserveScroll = true, restoreScrollY = savedScrollY)
+            } else {
+                hasResumedOnce = true
+            }
         } else {
             registerSensors()
         }
