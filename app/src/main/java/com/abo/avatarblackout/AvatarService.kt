@@ -966,6 +966,7 @@ class AvatarService : AccessibilityService() {
     private fun menuLabel(value: String): String {
         if (getSharedPreferences("avb", Context.MODE_PRIVATE).getString("app_language", "ar") != "ar") return value
         return when (value) {
+            "Scan completed" -> "اكتمل الفحص"
             "Add hidden area" -> "إضافة منطقة إخفاء"
             "Temporary reveal" -> "إظهار مؤقت"
             "Add profile" -> "إضافة ملف"
@@ -1086,7 +1087,7 @@ class AvatarService : AccessibilityService() {
         return cachedManualRects!!
     }
 
-    private fun doScan() {
+    private fun doScan(): Boolean {
         lastScanAt = SystemClock.elapsedRealtime()
         var rootToRecycle: AccessibilityNodeInfo? = null
         try {
@@ -1099,12 +1100,12 @@ class AvatarService : AccessibilityService() {
                 manualSessionActive = false
                 removeControl()
                 if (profileCreationId != null) cancelProfileCreation()
-                return
+                return false
             }
             if (temporaryRevealActive) {
                 lastRenderKey = "temporary-reveal"
                 overlay?.setItems(emptyList())
-                return
+                return false
             }
             ensureOverlay()
             val maskMode = Prefs.maskMode(this)
@@ -1178,7 +1179,7 @@ class AvatarService : AccessibilityService() {
                     lastRenderKey = "empty"
                     overlay?.setItems(emptyList())
                 }
-                return
+                return true
             }
             val manualItems = if (manualVisible && currentManualRects.isNotEmpty()) {
                 currentManualRects.map { Item(manualDisplayRect(it), forceRect = true) }
@@ -1233,8 +1234,10 @@ class AvatarService : AccessibilityService() {
                 lastRenderKey = renderKey
                 overlay?.setItems(uniqueItems)
             }
+            return true
         } catch (e: Exception) {
             Log.w(TAG, "scan failed", e)
+            return false
         } finally {
             rootToRecycle?.let(::recycleNode)
         }
@@ -2150,6 +2153,13 @@ class AvatarService : AccessibilityService() {
                         translationY = 0f
                         postDelayed(fade, 2200)
                     } else if (!menu) {
+                        if (doScan()) {
+                            Toast.makeText(
+                                this@AvatarService,
+                                menuLabel("Scan completed"),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
                         menu = true
                         val lp = layoutParams as WindowManager.LayoutParams
                         menuOriginX = lp.x
