@@ -70,13 +70,13 @@ class MainActivity : FragmentActivity() {
     internal lateinit var menu: LinearLayout
     internal lateinit var pageTitle: TextView
     internal lateinit var root: FrameLayout
-    private lateinit var mainScrollView: ScrollView
-    private var savedScrollY = 0
-    private lateinit var navigationBar: LinearLayout
-    private val navigationItems = mutableListOf<Pair<Int, TextView>>()
+    internal lateinit var mainScrollView: ScrollView
+    internal var savedScrollY = 0
+    internal lateinit var navigationBar: LinearLayout
+    internal val navigationItems = mutableListOf<Pair<Int, TextView>>()
     internal var currentPage = 0
-    private var pageBeforeSettings = 0
-    private var settingsButton: ImageButton? = null
+    internal var pageBeforeSettings = 0
+    internal var settingsButton: ImageButton? = null
     internal var prayerRequestInFlight = false
     internal val prayerRepository by lazy { PrayerRepository() }
     internal var prayerRequestId = 0L
@@ -411,186 +411,6 @@ class MainActivity : FragmentActivity() {
         return super.dispatchTouchEvent(event)
     }
 
-    private fun showShell() {
-        // Keep the bottom navigation and horizontal page swipes working together.
-        root = SwipeFrameLayout(this) { direction -> navigate(direction) }.apply {
-            setBackgroundColor(backgroundColor)
-            layoutDirection = if (currentAppLanguage() == "ar") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
-        }
-        val shell = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(backgroundColor)
-        }
-
-        val header = LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(18), dp(12), dp(18), dp(10))
-        }
-        val logo = ImageView(this).apply {
-            setImageResource(R.drawable.swizy_logo)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = "Swizy"
-        }
-        header.addView(logo, LinearLayout.LayoutParams(dp(40), dp(40)))
-        pageTitle = TextView(this).apply {
-            text = translate("Swizy")
-            textSize = 23f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
-            setPadding(dp(12), 0, dp(8), 0)
-        }
-        header.addView(pageTitle, LinearLayout.LayoutParams(0, dp(48), 1f))
-        settingsButton = ImageButton(this).apply {
-            setImageResource(android.R.drawable.ic_menu_preferences)
-            imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
-            background = rounded(panelRaised, 12)
-            contentDescription = translate("Settings")
-            setPadding(dp(10), dp(10), dp(10), dp(10))
-            setOnClickListener {
-                if (currentPage == 4) openPage(pageBeforeSettings)
-                else {
-                    pageBeforeSettings = currentPage
-                    openPage(4)
-                }
-            }
-        }
-        header.addView(settingsButton, LinearLayout.LayoutParams(dp(44), dp(44)))
-        shell.addView(header)
-
-        mainScrollView = ScrollView(this).apply {
-            isFillViewport = true
-            clipToPadding = false
-        }
-        content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(8), dp(18), dp(20))
-        }
-        mainScrollView.addView(content)
-        shell.addView(mainScrollView, LinearLayout.LayoutParams(-1, 0, 1f))
-
-        navigationBar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(dp(12), dp(8), dp(12), dp(10))
-            background = GradientDrawable().apply {
-                setColor(panel)
-                setStroke(dp(1), border)
-                cornerRadius = dp(18).toFloat()
-            }
-        }
-        navigationItems.clear()
-        addNavigationItem("Lowery", 0)
-        addNavigationItem("Sibha", 1)
-        addNavigationItem("Prayers", 2)
-        val navHolder = LinearLayout(this).apply {
-            setPadding(dp(12), dp(4), dp(12), dp(10))
-            addView(navigationBar, LinearLayout.LayoutParams(-1, dp(58)))
-        }
-        shell.addView(navHolder)
-
-        menu = LinearLayout(this).apply { visibility = View.GONE }
-        root.addView(shell, FrameLayout.LayoutParams(-1, -1))
-        setContentView(root)
-        openPage(currentPage, preserveScroll = true, restoreScrollY = savedScrollY)
-    }
-
-    private fun addNavigationItem(label: String, page: Int) {
-        val item = TextView(this).apply {
-            text = translate(label)
-            textSize = 14f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            minHeight = dp(44)
-            setPadding(dp(8), 0, dp(8), 0)
-            setOnClickListener { openPage(page) }
-            contentDescription = translate(label)
-        }
-        navigationBar.addView(item, LinearLayout.LayoutParams(0, -1, 1f))
-        navigationItems.add(page to item)
-    }
-
-    internal fun refreshNavigation() {
-        if (!::navigationBar.isInitialized) return
-        navigationItems.forEach { (page, item) ->
-            val selected = currentPage == page || (currentPage == 3 && page == 2)
-            item.setTextColor(if (selected) Color.WHITE else secondary)
-            item.background = if (selected) rounded(purple, 12) else rounded(Color.TRANSPARENT, 12)
-        }
-        if (::pageTitle.isInitialized) pageTitle.text = translate(pageTitle.text.toString())
-    }
-
-    internal fun openPage(
-        page: Int,
-        preserveScroll: Boolean = false,
-        restoreScrollY: Int? = null
-    ) {
-        prayerCountdownRunnable?.let { Handler(Looper.getMainLooper()).removeCallbacks(it) }
-        prayerCountdownRunnable = null
-        val targetPage = page.mod(5)
-        val targetScrollY = when {
-            restoreScrollY != null -> restoreScrollY.coerceAtLeast(0)
-            preserveScroll && ::mainScrollView.isInitialized -> mainScrollView.scrollY
-            targetPage == currentPage && ::mainScrollView.isInitialized -> mainScrollView.scrollY
-            else -> 0
-        }
-        if (currentPage == 3) compassView = null
-        if (targetPage == 3) {
-            compassInitialized = false
-            displayRotation = if (Build.VERSION.SDK_INT >= 30) {
-                display?.rotation ?: Surface.ROTATION_0
-            } else {
-                @Suppress("DEPRECATION")
-                windowManager?.defaultDisplay?.rotation ?: Surface.ROTATION_0
-            }
-        }
-        currentPage = targetPage
-        if (currentPage == 3) {
-            // Re-register on every Qibla entry so Android restarts the sensor
-            // stream and we wait for fresh readings instead of reusing stale state.
-            unregisterSensors()
-            accelMagListener.resetSamples()
-            registerSensors()
-        }
-        menu.visibility = View.GONE
-        when (currentPage) {
-            0 -> showLowery()
-            1 -> showSibha()
-            2 -> showPrayers()
-            3 -> showQibla()
-            4 -> showSettings()
-        }
-        localizeTree(content)
-        // A short content cross-fade softens page changes without animating layout
-        // or keeping the previous page alive in memory.
-        content.animate().cancel()
-        content.alpha = 0f
-        content.animate()
-            .alpha(1f)
-            .setDuration(160L)
-            .setInterpolator(android.view.animation.DecelerateInterpolator())
-            .start()
-        refreshNavigation()
-        savedScrollY = targetScrollY
-        if (::mainScrollView.isInitialized) {
-            mainScrollView.post { mainScrollView.scrollTo(0, targetScrollY) }
-        }
-    }
-
-    private fun navigate(step: Int) {
-        // Settings is intentionally excluded from swipe navigation; open it only via the gear.
-        val swipePages = 4
-        openPage((currentPage + step).mod(swipePages))
-    }
-
-    private fun toggleMenu() {
-        if (menu.visibility == View.VISIBLE) {
-            val out = TranslateAnimation(0f, -menu.width.toFloat(), 0f, 0f).apply {
-                duration = 220
-                interpolator = android.view.animation.DecelerateInterpolator()
-                fillAfter = true
-            }
-
-            out.setAnimationListener(object : android.view.animation.Animation.AnimationListener {
                 override fun onAnimationStart(animation: android.view.animation.Animation?) = Unit
                 override fun onAnimationRepeat(animation: android.view.animation.Animation?) = Unit
                 override fun onAnimationEnd(animation: android.view.animation.Animation?) {
