@@ -134,7 +134,7 @@ internal fun MainActivity.showPrayers() {
         if (cachedLat != null && cachedLon != null) fetchMonthlyPrayerTimesFor(cachedLat, cachedLon)
     }
     content.addView(card("Location and updates") {
-        addText(it, "This month's timetable is saved on this@showPrayers device. After its first download, daily prayer times load offline without GPS. Internet is needed again when the month, location, or calculation method changes.")
+        addText(it, "This month's timetable is saved on this device. After its first download, daily prayer times load offline without GPS. Internet is needed again when the month, location, or calculation method changes.")
         addText(it, "Travel mode checks your location while the app is open and refreshes after a move of about 20 km. It does not track you in the background.")
         val gps = Switch(this@showPrayers).apply {
             text = "Use device location"
