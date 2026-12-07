@@ -122,9 +122,6 @@ internal fun MainActivity.showLowery() {
     })
 }
 
-private lateinit var undo: Button
-
-
 internal fun MainActivity.showSibha() {
     pageTitle.text = "Sibha"
     content.removeAllViews()
@@ -164,6 +161,8 @@ internal fun MainActivity.showSibha() {
         progressTintList = android.content.res.ColorStateList.valueOf(purple)
         progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(76, 64, 99))
     }
+    // Keep the undo control scoped to this screen instead of a file-global View reference.
+    val undoButton = actionButton("Undo")
     fun update() {
         val total = Prefs.sibhaCount(this@showSibha)
         val progress = SibhaProgress.progress(total)
@@ -175,8 +174,8 @@ internal fun MainActivity.showSibha() {
             progress
         )
         val canUndo = Prefs.canUndoSibha(this@showSibha)
-        undo.isEnabled = canUndo
-        undo.alpha = if (canUndo) 1f else 0.45f
+        undoButton.isEnabled = canUndo
+        undoButton.alpha = if (canUndo) 1f else 0.45f
     }
     val bead = Button(this).apply {
         text = "Tap to count"
@@ -197,8 +196,7 @@ internal fun MainActivity.showSibha() {
             update()
         }
     }
-    undo = actionButton("Undo")
-    undo.setOnClickListener {
+    undoButton.setOnClickListener {
         Prefs.undoSibhaCount(this@showSibha)
         update()
     }
@@ -228,7 +226,7 @@ internal fun MainActivity.showSibha() {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER
     }
-    actions.addView(undo, LinearLayout.LayoutParams(0, dp(52), 1f).apply {
+    actions.addView(undoButton, LinearLayout.LayoutParams(0, dp(52), 1f).apply {
         marginEnd = dp(6)
     })
     actions.addView(reset, LinearLayout.LayoutParams(0, dp(52), 1f).apply {
