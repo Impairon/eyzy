@@ -32,7 +32,7 @@ class AvatarDetectionFixtureTest{
   assertTrue("Telegram contact rows missing",rows.isNotEmpty())
   val row=rows.first()
   val avatar=row.children.single{it.className=="android.view.View"}
-  assertTrue(avatar.bounds.width in (32*f.density).toInt()..(56*f.density).toInt())
+  assertTrue((avatar.bounds.right - avatar.bounds.left) in (32*f.density).toInt()..(56*f.density).toInt())
   assertEquals(2,row.children.count{it.className=="android.widget.TextView"&&it.bounds.bottom>it.bounds.top})
   assertTrue(row.children.any{it.className=="android.widget.Switch"})
   assertTrue("Repeated contact rows were not preserved",rows.any{it.repeat>=2})
