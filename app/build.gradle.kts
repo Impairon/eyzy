@@ -5,11 +5,11 @@ plugins {
 
 android {
     namespace = "com.abo.avatarblackout"
-    compileSdk = 34
+    compileSdk = 37
     defaultConfig {
         applicationId = "com.abo.avatarblackout"
         minSdk = 24
-        targetSdk = 34
+        targetSdk = 37
         versionCode = 3
         versionName = "1.7.0"
     }
@@ -21,7 +21,7 @@ android {
 }
 
 dependencies {
-    implementation("androidx.biometric:biometric:1.1.0")
+    implementation("androidx.biometric:biometric:1.4.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
 }
