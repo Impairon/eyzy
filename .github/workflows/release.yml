@@ -26,6 +26,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+      - name: Verify tests and lint
+        run: |
+          ./gradlew testDebugUnitTest --no-daemon
+          ./gradlew lintDebug --no-daemon
       - name: Configure signing key
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
