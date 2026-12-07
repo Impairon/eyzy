@@ -1,30 +1,28 @@
-node_modules/
-.env
-vite.config.js.timestamp-*.mjs
-vite.config.mjs.timestamp-*.mjs
-vite.config.cjs.timestamp-*.mjs
-vite.config.ts.timestamp-*.mjs
-vite.config.mts.timestamp-*.mjs
-vite.config.cts.timestamp-*.mjs
-vitest.config.js.timestamp-*.mjs
-vitest.config.mjs.timestamp-*.mjs
-vitest.config.cjs.timestamp-*.mjs
-vitest.config.ts.timestamp-*.mjs
-vitest.config.mts.timestamp-*.mjs
-vitest.config.cts.timestamp-*.mjs
+# Gradle / Android
 .gradle/
 build/
 app/build/
 local.properties
-.jj/
-.idea/
 *.iml
+.idea/
+captures/
+.externalNativeBuild/
+.cxx/
 *.apk
 *.aab
-captures/
-# Android / UI diagnostic dumps can contain private information
+*.jks
+*.keystore
+
+# Secrets
+.env
+.env.*
+
+# Private UI dumps and diagnostic exports
 *-window.xml
 window_dump*.xml
 uiautomator*.xml
 swizy-diagnostics/
 swizy-diganosis/
+
+# Other local tools
+.jj/
