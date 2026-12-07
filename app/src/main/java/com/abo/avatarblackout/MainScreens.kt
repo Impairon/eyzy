@@ -258,7 +258,7 @@ internal fun MainActivity.showQibla() {
     pageTitle.text = "Qibla"
     content.removeAllViews()
     if (sensorManager == null) {
-        sensorManager = getSystemService(SENSOR_SERVICE) as SensorManager
+        sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
         rotationSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
     }
     val lat = Prefs.latitude(this).toDoubleOrNull()
