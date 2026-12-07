@@ -33,7 +33,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-class AvatarService : AccessibilityService(), OverlayHost {
+class AvatarService : AccessibilityService(), ControlHost {
 
     companion object {
         private const val TAG = "Swizy"
@@ -62,11 +62,15 @@ class AvatarService : AccessibilityService(), OverlayHost {
     }
 
     private lateinit var wm: WindowManager
+    override val context: Context get() = this
+    override val icon get() = controlIcon
     private var overlay: OverlayView? = null
     private var control: ControlView? = null
     private var closeTarget: CloseTargetView? = null
-    private var manualSessionActive = false
-    private var temporaryRevealActive = false
+    override var manualSessionActive = false
+        private set
+    override var temporaryRevealActive = false
+        private set
     private val temporaryRevealTimeout = Runnable { endTemporaryReveal() }
     override var selectionStart: Pair<Float, Float>? = null
     override var movingAreaIndex = -1
@@ -76,11 +80,13 @@ class AvatarService : AccessibilityService(), OverlayHost {
     override var resizingAreaIndex = -1
     override var resizingTouchOffset: Pair<Float, Float>? = null
     override var resizingPreview: Rect? = null
-    private var profileCreationId: String? = null
+    override var profileCreationId: String? = null
+        private set
     private var profileCreationPackage: String? = null
     private var profileCaptureRects = mutableListOf<Rect>()
     private var profileCreationNew = false
-    private var activePackage = ""
+    override var activePackage = ""
+        private set
     private var lastEventPackage = ""
     private var lastEventPackageAt = 0L
     private var cachedProfileRects: List<Rect>? = null
@@ -149,9 +155,10 @@ class AvatarService : AccessibilityService(), OverlayHost {
      * Writes a debug-only, privacy-safe accessibility tree snapshot.
      * User-authored text, descriptions, hints, and labels are never read or stored.
      */
-    private var lastExportWasUnsupported = false
+    override var lastExportWasUnsupported = false
+        private set
 
-    fun exportAccessibilityTree(): File? {
+    override fun exportAccessibilityTree(): File? {
         lastExportWasUnsupported = false
         if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0) return null
         val root = rootInActiveWindow ?: return null
@@ -345,7 +352,7 @@ class AvatarService : AccessibilityService(), OverlayHost {
         doScan()
     }
 
-    private fun beginManualHideSelection() {
+    override fun beginManualHideSelection() {
         if (!Prefs.isEnabled(this) || !manualSessionActive) return
         selectionStart = null
         removeControl()
@@ -372,14 +379,14 @@ class AvatarService : AccessibilityService(), OverlayHost {
         doScan()
     }
 
-    private fun removeLastManualArea() {
+    override fun removeLastManualArea() {
         val areas = editableRects()
         if (areas.isEmpty()) return
         saveEditableRects(areas.dropLast(1))
         doScan()
     }
 
-    private fun removeAllManualAreas() {
+    override fun removeAllManualAreas() {
         val areas = editableRects()
         if (areas.isEmpty()) return
         if (profileCreationId != null ||
@@ -414,12 +421,12 @@ class AvatarService : AccessibilityService(), OverlayHost {
         }
     }
 
-    private fun toggleManualAreas() {
+    override fun toggleManualAreas() {
         Prefs.setManualHideVisible(this, !Prefs.manualHideVisible(this))
         doScan()
     }
 
-    private fun beginManualAreaMove() {
+    override fun beginManualAreaMove() {
         if (!Prefs.isEnabled(this) || !manualSessionActive) return
         movingAreaIndex = -1
         movingAreaStart = null
@@ -430,7 +437,7 @@ class AvatarService : AccessibilityService(), OverlayHost {
         setOverlayTouchable(true)
     }
 
-    private fun beginManualAreaResize() {
+    override fun beginManualAreaResize() {
         if (!Prefs.isEnabled(this) || !manualSessionActive) return
         resizingAreaIndex = -1
         resizingTouchOffset = null
@@ -518,7 +525,7 @@ class AvatarService : AccessibilityService(), OverlayHost {
 
     override fun addControl() {
         if (control != null || !manualSessionActive) return
-        val v = ControlView(this)
+        val v = ControlView(this, this)
         val lp = WindowManager.LayoutParams(
             dp(58), dp(58), WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
@@ -543,7 +550,7 @@ class AvatarService : AccessibilityService(), OverlayHost {
         }
     }
 
-    private fun orientationKey() =
+    override fun orientationKey() =
         if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
             "landscape"
         } else {
@@ -627,7 +634,7 @@ class AvatarService : AccessibilityService(), OverlayHost {
 
     override fun editableDisplayRects() = editableRects().map { manualDisplayRect(it) }
 
-    private fun beginProfileCreation() {
+    override fun beginProfileCreation() {
         if (!Prefs.isEnabled(this) || !manualSessionActive) return
         val packageName = activePackage
         if (!isExternalPackage(packageName)) {
@@ -659,7 +666,7 @@ class AvatarService : AccessibilityService(), OverlayHost {
         doScan()
     }
 
-    private fun saveProfileCreation() {
+    override fun saveProfileCreation() {
         val id = profileCreationId ?: return
         val packageName = profileCreationPackage
         if (packageName == null || packageName != activePackage) {
@@ -681,7 +688,7 @@ class AvatarService : AccessibilityService(), OverlayHost {
         doScan()
     }
 
-    private fun cancelProfileCreation() {
+    override fun cancelProfileCreation() {
         if (profileCreationNew) {
             profileCreationId?.let { Prefs.deleteProfile(this, it) }
         }
@@ -698,7 +705,7 @@ class AvatarService : AccessibilityService(), OverlayHost {
         hideCloseTarget()
     }
 
-    private fun showCloseTarget() {
+    override fun showCloseTarget() {
         if (closeTarget != null) return
         val target = CloseTargetView(this)
         val lp = WindowManager.LayoutParams(
@@ -711,15 +718,15 @@ class AvatarService : AccessibilityService(), OverlayHost {
         runCatching { wm.addView(target, lp); closeTarget = target }
     }
 
-    private fun hideCloseTarget() {
+    override fun hideCloseTarget() {
         closeTarget?.let { runCatching { wm.removeView(it) } }
         closeTarget = null
     }
 
-    private fun isOverCloseTarget(rawY: Float): Boolean =
+    override fun isOverCloseTarget(rawY: Float): Boolean =
         rawY >= resources.displayMetrics.heightPixels - dp(112)
 
-    private fun closeManualSession() {
+    override fun closeManualSession() {
         cancelProfileCreation()
         manualSessionActive = false
         removeControl()
@@ -886,7 +893,7 @@ class AvatarService : AccessibilityService(), OverlayHost {
         return cachedManualRects!!
     }
 
-    private fun doScan(): Boolean {
+    override fun doScan(): Boolean {
         lastScanAt = SystemClock.elapsedRealtime()
         var rootToRecycle: AccessibilityNodeInfo? = null
         try {
@@ -1309,452 +1316,4 @@ class AvatarService : AccessibilityService(), OverlayHost {
         return Rect(cx - actual / 2, cy - actual / 2, cx + actual / 2, cy + actual / 2)
     }
 
-    private inner class ControlView(c: Context) : View(c) {
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val icon get() = controlIcon
-        private var menu = false
-        private var pressedMenuIndex = -1
-        private var dragging = false
-        private var menuOriginX = 0
-        private var menuOriginY = 0
-        private var touchStartX = 0f
-        private var touchStartY = 0f
-        private var controlStartX = 0
-        private var controlStartY = 0
-        private var pendingDragX = 0
-        private var pendingDragY = 0
-        private var dragFrameScheduled = false
-        private var exportTreeLongPressTriggered = false
-        private val exportTreeLongPress = Runnable {
-            if (!menu && !dragging && isAttachedToWindow) {
-                exportTreeLongPressTriggered = true
-                val output = this@AvatarService.exportAccessibilityTree()
-                val message = when {
-                    output != null -> "Structure saved"
-                    lastExportWasUnsupported -> "Unsupported app"
-                    else -> "Could not capture structure"
-                }
-                Toast.makeText(this@AvatarService, menuLabel(message), Toast.LENGTH_LONG).show()
-            }
-        }
-        private val dragFrame = Runnable {
-            dragFrameScheduled = false
-            if (!dragging || menu || !isAttachedToWindow) return@Runnable
-            val lp = layoutParams as? WindowManager.LayoutParams ?: return@Runnable
-            lp.x = pendingDragX
-            lp.y = pendingDragY
-            runCatching { wm.updateViewLayout(this, lp) }
-                .onFailure { Log.w(TAG, "Could not update floating control position", it) }
-        }
-        private val fade = Runnable { dock() }
-
-        /** Coalesce touch events to one WindowManager update per display frame. */
-        private fun queueDragPosition(x: Int, y: Int) {
-            pendingDragX = x
-            pendingDragY = y
-            if (!dragFrameScheduled) {
-                dragFrameScheduled = true
-                postOnAnimation(dragFrame)
-            }
-        }
-
-        /** Apply the last finger position before ending or cancelling a drag. */
-        private fun flushDragPosition() {
-            removeCallbacks(dragFrame)
-            dragFrameScheduled = false
-            if (!dragging || menu || !isAttachedToWindow) return
-            val lp = layoutParams as? WindowManager.LayoutParams ?: return
-            lp.x = pendingDragX
-            lp.y = pendingDragY
-            runCatching { wm.updateViewLayout(this, lp) }
-                .onFailure { Log.w(TAG, "Could not finish floating control drag", it) }
-        }
-
-        init {
-            alpha = idleAlpha()
-            postDelayed(fade, 900)
-        }
-
-        fun refreshOpacity() {
-            if (!menu) alpha = idleAlpha()
-            invalidate()
-        }
-
-        private fun idleAlpha() = Prefs.controlOpacity(this@AvatarService) / 100f
-
-        private fun wake() {
-            removeCallbacks(fade)
-            animate().cancel()
-            translationX = 0f
-            translationY = 0f
-            animate().alpha(1f).setDuration(120).start()
-            postDelayed(fade, 2200)
-        }
-
-        private fun dock() {
-            if (menu || dragging || !isAttachedToWindow) return
-            val lp = layoutParams as? WindowManager.LayoutParams ?: return
-
-            // This overlay uses TOP|START gravity, so lp.x/lp.y are already the
-            // screen-relative coordinates used by dragging and by the saved position.
-            // Project onto each edge while preserving the other coordinate.
-            val maxX = (resources.displayMetrics.widthPixels - lp.width).coerceAtLeast(0)
-            val maxY = (resources.displayMetrics.heightPixels - lp.height).coerceAtLeast(0)
-            val currentX = lp.x.coerceIn(0, maxX)
-            val currentY = lp.y.coerceIn(0, maxY)
-            val candidates = listOf(
-                0 to currentY,
-                maxX to currentY,
-                currentX to 0,
-                currentX to maxY
-            )
-            val target = candidates.minByOrNull { (x, y) ->
-                val dx = (x - currentX).toDouble()
-                val dy = (y - currentY).toDouble()
-                dx * dx + dy * dy
-            } ?: return
-            val targetX = target.first
-            val targetY = target.second
-            val deltaX = targetX - lp.x
-            val deltaY = targetY - lp.y
-
-            // If already on an edge, don't animate or drift.
-            if (deltaX == 0 && deltaY == 0) {
-                alpha = idleAlpha()
-                return
-            }
-
-            animate().cancel()
-            animate()
-                .translationX(deltaX.toFloat())
-                .translationY(deltaY.toFloat())
-                .alpha(idleAlpha())
-                .setDuration(240)
-                .setInterpolator(android.view.animation.DecelerateInterpolator())
-                .withEndAction {
-                    if (!isAttachedToWindow || menu || dragging) return@withEndAction
-                    // Commit the animated offset to the actual overlay window position.
-                    lp.x = targetX
-                    lp.y = targetY
-                    translationX = 0f
-                    translationY = 0f
-                    runCatching { wm.updateViewLayout(this, lp) }
-                    getSharedPreferences("avb", Context.MODE_PRIVATE).edit()
-                        .putInt("control_x_${this@AvatarService.orientationKey()}", lp.x)
-                        .putInt("control_y_${this@AvatarService.orientationKey()}", lp.y)
-                        .apply()
-                }
-                .start()
-        }
-
-        override fun onDraw(canvas: Canvas) {
-            val ballX = if (menu) (width - dp(29)).toFloat() else width / 2f
-            val ballY = height / 2f
-            if (menu) {
-                val panelRight = (width - dp(58)).toFloat()
-                val panelRect = RectF(0f, 0f, panelRight, height.toFloat())
-                paint.style = Paint.Style.FILL
-                paint.color = Color.rgb(29, 23, 43)
-                canvas.drawRoundRect(panelRect, dp(16).toFloat(), dp(16).toFloat(), paint)
-                paint.style = Paint.Style.STROKE
-                paint.strokeWidth = dp(1).toFloat()
-                paint.color = Color.rgb(105, 79, 151)
-                canvas.drawRoundRect(
-                    RectF(dp(1).toFloat(), dp(1).toFloat(), panelRight - dp(1), height - dp(1).toFloat()),
-                    dp(16).toFloat(), dp(16).toFloat(), paint
-                )
-                paint.style = Paint.Style.FILL
-
-                // A branded first row: the same transparent mascot sits on a plum surface.
-                paint.color = if (pressedMenuIndex == 0) Color.rgb(82, 58, 124)
-                    else Color.rgb(62, 43, 94)
-                canvas.drawRoundRect(
-                    RectF(dp(7).toFloat(), dp(6).toFloat(), panelRight - dp(7), dp(52).toFloat()),
-                    dp(12).toFloat(), dp(12).toFloat(), paint
-                )
-                val menuIcon = icon
-                if (menuIcon != null) {
-                    canvas.drawBitmap(
-                        menuIcon, null,
-                        RectF(dp(13).toFloat(), dp(12).toFloat(), dp(43).toFloat(), dp(42).toFloat()),
-                        paint
-                    )
-                }
-                paint.color = Color.WHITE
-                paint.textAlign = Paint.Align.LEFT
-                paint.typeface = android.graphics.Typeface.create(
-                    "sans-serif-medium", android.graphics.Typeface.BOLD
-                )
-                paint.textSize = dp(13).toFloat()
-                canvas.drawText(menuLabel("Add hidden area"), dp(51).toFloat(), dp(33).toFloat(), paint)
-
-                val hasProfile = Prefs.hasProfileForPackage(this@AvatarService, activePackage)
-                val rows = buildList {
-                    add("Temporary reveal")
-                    if (profileCreationId != null) {
-                        add("Save profile")
-                        add("Cancel profile")
-                    } else {
-                        add(if (hasProfile) "Edit profile" else "Add profile")
-                    }
-                    add("Remove last added area")
-                    add("Remove all black boxes")
-                    add(if (Prefs.manualHideVisible(this@AvatarService)) "Hide all black boxes" else "Show all black boxes")
-                    add("Move black boxes")
-                    add("Resize black boxes")
-                    add("Close")
-                }
-                val rowTop = dp(58)
-                val rowHeight = dp(44)
-                rows.forEachIndexed { index, label ->
-                    val top = rowTop + index * rowHeight
-                    val bottom = top + rowHeight - dp(2)
-                    if (pressedMenuIndex == index + 1) {
-                        paint.color = Color.rgb(68, 49, 101)
-                        canvas.drawRoundRect(
-                            RectF(dp(7).toFloat(), top.toFloat(), panelRight - dp(7), bottom.toFloat()),
-                            dp(9).toFloat(), dp(9).toFloat(), paint
-                        )
-                    }
-                    paint.color = if (index == rows.lastIndex) Color.rgb(213, 190, 255)
-                        else Color.rgb(238, 233, 247)
-                    paint.textSize = dp(12).toFloat()
-                    paint.typeface = android.graphics.Typeface.create(
-                        "sans-serif", android.graphics.Typeface.NORMAL
-                    )
-                    canvas.drawText(menuLabel(label), dp(16).toFloat(), (top + dp(27)).toFloat(), paint)
-                    if (index < rows.lastIndex) {
-                        paint.color = Color.argb(55, 190, 170, 225)
-                        canvas.drawLine(
-                            dp(14).toFloat(), bottom.toFloat(),
-                            panelRight - dp(14), bottom.toFloat(), paint
-                        )
-                    }
-                }
-            }
-
-            paint.style = Paint.Style.FILL
-            paint.color = Color.rgb(139, 92, 246)
-            canvas.drawCircle(ballX, ballY, dp(27).toFloat(), paint)
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = dp(2).toFloat()
-            paint.color = Color.rgb(205, 183, 255)
-            canvas.drawCircle(ballX, ballY, dp(27).toFloat(), paint)
-            paint.style = Paint.Style.FILL
-            val ballIcon = icon
-            if (ballIcon != null) {
-                canvas.drawBitmap(
-                    ballIcon, null,
-                    RectF(ballX - dp(16), ballY - dp(16), ballX + dp(16), ballY + dp(16)),
-                    paint
-                )
-            }
-        }
-
-        override fun onTouchEvent(event: MotionEvent): Boolean {
-            if (event.actionMasked == MotionEvent.ACTION_OUTSIDE && menu) {
-                if (temporaryRevealActive) endTemporaryReveal()
-                pressedMenuIndex = -1
-                collapseMenu()
-                wake()
-                return true
-            }
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    if (menu && event.x < width - dp(58)) {
-                        pressedMenuIndex = ((event.y - dp(58)) / dp(44)).toInt() + 1
-                        if (event.y < dp(58)) pressedMenuIndex = 0
-                        if (event.y in dp(58).toFloat()..dp(102).toFloat()) {
-                            beginTemporaryReveal()
-                        }
-                        invalidate()
-                    }
-                    wake()
-                    animate().cancel()
-                    translationX = 0f
-                    translationY = 0f
-                    alpha = 1f
-                    removeCallbacks(fade)
-                    touchStartX = event.rawX
-                    touchStartY = event.rawY
-                    val start = layoutParams as WindowManager.LayoutParams
-                    controlStartX = start.x
-                    controlStartY = start.y
-                    removeCallbacks(dragFrame)
-                    dragFrameScheduled = false
-                    pendingDragX = start.x
-                    pendingDragY = start.y
-                    dragging = false
-                    exportTreeLongPressTriggered = false
-                    removeCallbacks(exportTreeLongPress)
-                    if (!menu) postDelayed(exportTreeLongPress, 700)
-                    return true
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    if (exportTreeLongPressTriggered && !menu) return true
-                    if (!menu) {
-                        val totalDx = event.rawX - touchStartX
-                        val totalDy = event.rawY - touchStartY
-                        if (kotlin.math.hypot(totalDx.toDouble(), totalDy.toDouble()) > dp(4)) {
-                            removeCallbacks(exportTreeLongPress)
-                            if (!dragging) showCloseTarget()
-                            dragging = true
-                        }
-                        if (dragging) {
-                            val targetX = (controlStartX + totalDx).toInt().coerceIn(
-                                0, (resources.displayMetrics.widthPixels - width).coerceAtLeast(0)
-                            )
-                            val targetY = (controlStartY + totalDy).toInt().coerceIn(
-                                0, (resources.displayMetrics.heightPixels - height).coerceAtLeast(0)
-                            )
-                            queueDragPosition(targetX, targetY)
-                        }
-                    }
-                    return true
-                }
-                MotionEvent.ACTION_UP -> {
-                    removeCallbacks(exportTreeLongPress)
-                    if (exportTreeLongPressTriggered) {
-                        exportTreeLongPressTriggered = false
-                        return true
-                    }
-                    if (dragging && !menu) {
-                        pendingDragX = (controlStartX + event.rawX - touchStartX).toInt().coerceIn(
-                            0, (resources.displayMetrics.widthPixels - width).coerceAtLeast(0)
-                        )
-                        pendingDragY = (controlStartY + event.rawY - touchStartY).toInt().coerceIn(
-                            0, (resources.displayMetrics.heightPixels - height).coerceAtLeast(0)
-                        )
-                        flushDragPosition()
-                        val lp = layoutParams as WindowManager.LayoutParams
-                        dragging = false
-                        hideCloseTarget()
-                        if (isOverCloseTarget(event.rawY)) {
-                            closeManualSession()
-                            return true
-                        }
-                        getSharedPreferences("avb", Context.MODE_PRIVATE).edit()
-                            .putInt("control_x_${this@AvatarService.orientationKey()}", lp.x)
-                            .putInt("control_y_${this@AvatarService.orientationKey()}", lp.y)
-                            .apply()
-                        // A manual release is a true stop: keep the exact dropped position.
-                        // The delayed idle action may dock the ball later when it needs to hide.
-                        animate().cancel()
-                        translationX = 0f
-                        translationY = 0f
-                        postDelayed(fade, 2200)
-                    } else if (!menu) {
-                        if (doScan()) {
-                            Toast.makeText(
-                                this@AvatarService,
-                                menuLabel("Scan completed"),
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        }
-                        menu = true
-                        val lp = layoutParams as WindowManager.LayoutParams
-                        menuOriginX = lp.x
-                        menuOriginY = lp.y
-                        lp.width = dp(250)
-                        lp.height = dp(58 + (if (profileCreationId != null) 9 else 8) * 44)
-                        lp.x = (lp.x - dp(192)).coerceAtLeast(0)
-                        lp.y = (menuOriginY - (lp.height - dp(58)) / 2).coerceIn(
-                            0, (resources.displayMetrics.heightPixels - lp.height).coerceAtLeast(0)
-                        )
-                        translationX = 0f
-                        lp.flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                            WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
-                        wm.updateViewLayout(this, lp)
-                        isFocusableInTouchMode = true
-                        requestFocus()
-                        invalidate()
-                    } else {
-                        if (temporaryRevealActive) {
-                            endTemporaryReveal()
-                            pressedMenuIndex = -1
-                            collapseMenu()
-                            wake()
-                            return true
-                        }
-                        if (event.x >= width - dp(58)) {
-                            collapseMenu()
-                            wake()
-                            return true
-                        }
-                        val y = event.y
-                        pressedMenuIndex = -1
-                        when {
-                            y < dp(58) -> beginManualHideSelection()
-                            y < dp(102) -> Unit
-                            y < dp(146) -> {
-                                if (profileCreationId != null) saveProfileCreation()
-                                else beginProfileCreation()
-                            }
-                            profileCreationId != null && y < dp(190) -> cancelProfileCreation().also { doScan() }
-                            y < dp(if (profileCreationId != null) 234 else 190) -> removeLastManualArea()
-                            y < dp(if (profileCreationId != null) 278 else 234) -> removeAllManualAreas()
-                            y < dp(if (profileCreationId != null) 322 else 278) -> toggleManualAreas()
-                            y < dp(if (profileCreationId != null) 366 else 322) -> beginManualAreaMove()
-                            y < dp(if (profileCreationId != null) 410 else 366) -> beginManualAreaResize()
-                            else -> closeManualSession()
-                        }
-                        if (control === this && manualSessionActive) {
-                            collapseMenu()
-                        }
-                        if (control === this) wake()
-                    }
-
-                    return true
-                }
-                MotionEvent.ACTION_CANCEL -> {
-                    removeCallbacks(exportTreeLongPress)
-                    exportTreeLongPressTriggered = false
-                    if (temporaryRevealActive) endTemporaryReveal()
-                    pressedMenuIndex = -1
-                    if (dragging) {
-                        flushDragPosition()
-                        hideCloseTarget()
-                    }
-                    dragging = false
-                    invalidate()
-                    if (control === this) postDelayed(fade, 900)
-                    return true
-                }
-            }
-            return true
-        }
-
-        private fun collapseMenu() {
-            menu = false
-            val lp = layoutParams as WindowManager.LayoutParams
-            lp.width = dp(58)
-            lp.height = dp(58)
-            lp.x = menuOriginX.coerceIn(0, (resources.displayMetrics.widthPixels - dp(58)).coerceAtLeast(0))
-            lp.y = menuOriginY.coerceIn(0, (resources.displayMetrics.heightPixels - dp(58)).coerceAtLeast(0))
-            lp.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-            translationX = 0f
-            wm.updateViewLayout(this, lp)
-            clearFocus()
-            invalidate()
-        }
-
-        override fun onDetachedFromWindow() {
-            removeCallbacks(exportTreeLongPress)
-            removeCallbacks(dragFrame)
-            super.onDetachedFromWindow()
-        }
-
-        override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-            if (menu && event.keyCode == KeyEvent.KEYCODE_BACK) {
-                if (event.action == KeyEvent.ACTION_UP) {
-                    collapseMenu()
-                    wake()
-                }
-                return true
-            }
-            return super.dispatchKeyEvent(event)
-        }
-
-        private fun purple() = Color.rgb(139, 92, 246)
-    }
 }
