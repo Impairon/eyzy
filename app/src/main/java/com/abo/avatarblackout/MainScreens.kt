@@ -180,7 +180,7 @@ internal fun MainActivity.showSibha() {
         count.text = localizeSibhaDigits(total.toString())
         cycleProgress.progress = progress
         cycleLabel.text = localizeSibhaDigits(
-            String.format(Locale.US, translate("Cycle progress: %1\\$d / 33"), progress)
+            String.format(Locale.US, translate("Cycle progress: %1\$d / 33"), progress)
         )
         val canUndo = Prefs.canUndoSibha(this@showSibha)
         undoButton.isEnabled = canUndo
