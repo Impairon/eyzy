@@ -346,9 +346,19 @@ internal fun MainActivity.showSettings() {
                 val message = when {
                     service == null -> "Enable Lowery's accessibility service first."
                     file == null -> "No active accessibility window was available. Open a supported app and try again."
-                    else -> "Saved: ${file.absolutePath}"
+                    else -> "Scan saved to Documents/swizy_scans"
                 }
                 Toast.makeText(this, translate(message), Toast.LENGTH_LONG).show()
+                if (file != null) {
+                    val share = Intent(Intent.ACTION_SEND).apply {
+                        type = "application/json"
+                        putExtra(Intent.EXTRA_STREAM, file)
+                        putExtra(Intent.EXTRA_SUBJECT, "Swizy diagnostic scan")
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        clipData = android.content.ClipData.newUri(contentResolver, "Swizy diagnostic scan", file)
+                    }
+                    startActivity(Intent.createChooser(share, translate("Share diagnostic scan")))
+                }
             }
             section.addView(capture)
         })
