@@ -91,6 +91,12 @@ internal fun AvatarService.manualRectsCached(): List<Rect> {
 }
 
 internal fun AvatarService.scanNow(): Boolean {
+    val measurePerformance = BuildConfig.DEBUG
+    val scanStartedNs = if (measurePerformance) System.nanoTime() else 0L
+    if (measurePerformance) {
+        screenScanner.lastNodeCount = 0
+        android.os.Trace.beginSection("swizy.scan")
+    }
     lastScanAt = SystemClock.elapsedRealtime()
     var rootToRecycle: AccessibilityNodeInfo? = null
     try {
@@ -230,6 +236,10 @@ internal fun AvatarService.scanNow(): Boolean {
         return false
     } finally {
         rootToRecycle?.let(::recycleNode)
+        if (measurePerformance) {
+            android.os.Trace.endSection()
+            ScanStats.onScan(System.nanoTime() - scanStartedNs, screenScanner.lastNodeCount)
+        }
     }
 }
 
