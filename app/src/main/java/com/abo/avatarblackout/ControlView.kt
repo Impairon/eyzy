@@ -146,7 +146,7 @@ private const val CONTROL_TAG = "Swizy"
                     runCatching { host.updateControlLayout(this, lp) }
                     host.context.getSharedPreferences("avb", Context.MODE_PRIVATE).edit()
                         .putInt("control_x_${host.orientationKey()}", lp.x)
-                        .putInt("control_y_${host.context.orientationKey()}", lp.y)
+                        .putInt("control_y_${host.orientationKey()}", lp.y)
                         .apply()
                 }
                 .start()
@@ -269,7 +269,7 @@ private const val CONTROL_TAG = "Swizy"
                     if (menu && event.x < width - host.dp(58)) {
                         pressedMenuIndex = ((event.y - host.dp(58)) / host.dp(44)).toInt() + 1
                         if (event.y < host.dp(58)) pressedMenuIndex = 0
-                        if (event.y in host.dp(58).toFloat()..dp(102).toFloat()) {
+                        if (event.y in host.dp(58).toFloat()..host.dp(102).toFloat()) {
                             host.beginTemporaryReveal()
                         }
                         invalidate()
@@ -339,8 +339,8 @@ private const val CONTROL_TAG = "Swizy"
                             return true
                         }
                         host.context.getSharedPreferences("avb", Context.MODE_PRIVATE).edit()
-                            .putInt("control_x_${host.context.orientationKey()}", lp.x)
-                            .putInt("control_y_${host.context.orientationKey()}", lp.y)
+                            .putInt("control_x_${host.orientationKey()}", lp.x)
+                            .putInt("control_y_${host.orientationKey()}", lp.y)
                             .apply()
                         // A manual release is a true stop: keep the exact dropped position.
                         // The delayed idle action may dock the ball later when it needs to hide.
