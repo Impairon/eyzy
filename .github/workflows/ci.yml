@@ -18,7 +18,7 @@ jobs:
       - name: Block private UI dumps
         run: |
           python3 tools/check_fixtures.py app/src/test/resources/fixtures
-          test -z "$(git ls-files '*-window.xml' 'window_dump*.xml' 'uiautomator*.xml' 'swizy-diagnostics/*' 'swizy-diganosis/*')" || {
+          test -z "$(git ls-files '*-window.xml' 'window_dump*.xml' 'uiautomator*.xml' 'swizy-diagnostics/*' 'swizy-diganosis/*' 'swizy_scans/*')" || {
             echo 'Raw UI dumps or diagnostic exports are tracked'
             exit 1
           }
