@@ -190,6 +190,8 @@ object UiText {
         "Backup failed" to R.string.ui_text_179,
         "Scan completed" to R.string.ui_text_180,
         "Structure saved" to R.string.ui_text_181,
+        "Scan saved to Documents/swizy_scans" to R.string.ui_text_200,
+        "Share diagnostic scan" to R.string.ui_text_201,
         "Unsupported app" to R.string.ui_text_182,
         "Could not capture structure" to R.string.ui_text_183,
         "Add hidden area" to R.string.ui_text_184,
