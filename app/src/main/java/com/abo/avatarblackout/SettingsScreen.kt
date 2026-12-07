@@ -346,7 +346,7 @@ internal fun MainActivity.showSettings() {
                 val message = when {
                     service == null -> "Enable Lowery's accessibility service first."
                     file == null -> "No active accessibility window was available. Open a supported app and try again."
-                    else -> "Scan saved to Documents/swizy_scans"
+                    else -> "Scan saved to swizy_scans"
                 }
                 Toast.makeText(this, translate(message), Toast.LENGTH_LONG).show()
                 if (file != null) {
