@@ -51,7 +51,7 @@ class AvatarService : AccessibilityService(), ProfileEditorHost {
 
     /** Everything found in one app window. Telegram guesses are kept apart so they can be dropped or replaced. */
 
-    private lateinit var wm: WindowManager
+    internal lateinit var wm: WindowManager
     override val context: Context get() = this
     override val icon get() = controlIcon
     internal var overlay: OverlayView? = null
@@ -159,49 +159,16 @@ class AvatarService : AccessibilityService(), ProfileEditorHost {
     override var lastExportWasUnsupported = false
         private set
 
-    override fun exportAccessibilityTree(): File? {
-        lastExportWasUnsupported = false
-        if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0) return null
-        val root = rootInActiveWindow ?: return null
-        return try {
-            val pkg = runCatching { root.packageName?.toString().orEmpty() }.getOrDefault("")
-            if (pkg !in TARGETS) {
-                lastExportWasUnsupported = true
-                Log.w(TAG, "Refusing to export an unsupported package")
-                return null
-            }
-            val snapshot = StructureSanitizer.sanitize(TreeCapture.capture(root))
-            val metrics = resources.displayMetrics
-            val directory = File(filesDir, "diagnostics")
-            if (!directory.exists() && !directory.mkdirs()) return null
-            val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
-            val output = File(directory, "tree-$stamp.json")
-            val document = JSONObject().apply {
-                put("schemaVersion", 2)
-                put("source", "swizy-debug-export")
-                put("privacy", "Structure only. No text, descriptions, hints, labels, or user-authored content.")
-                put("device", JSONObject().apply {
-                    put("density", metrics.density.toDouble())
-                    put("widthPx", metrics.widthPixels)
-                    put("heightPx", metrics.heightPixels)
-                    put("sdk", Build.VERSION.SDK_INT)
-                })
-                put("root", snapshot.toJson())
-            }
-            output.writeText(document.toString(), Charsets.US_ASCII)
-            output
-        } catch (error: Exception) {
-            Log.e(TAG, "Could not export accessibility structure", error)
-            null
-        } finally {
-            runCatching { root.recycle() }
-        }
-    }
+    override fun exportAccessibilityTree(): File? = exportAccessibilityTreeInternal()
 
-    /**
-     * Key filtering is requested only while the headset feature is on, so with it off the service
-     * never sees (or delays) a single key press.
-     */
+    override fun saveProfileRects(rects: List<Rect>) = saveProfileRectsInternal(rects)
+
+    override fun manualDisplayRect(rect: Rect): Rect = manualDisplayRectInternal(rect)
+
+    override fun manualStoredRect(displayed: Rect, index: Int): Rect =
+        manualStoredRectInternal(displayed, index)
+
+    override fun editableDisplayRects() = editableDisplayRectsInternal()
     private fun applyHeadsetFilter() {
         val info = serviceInfo ?: return
         val flag = AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
@@ -424,83 +391,6 @@ class AvatarService : AccessibilityService(), ProfileEditorHost {
             "portrait"
         }
 
-    internal fun profileId() =
-        profileCreationId ?: Prefs.profileForPackage(this, activePackage).id
-
-    internal fun manualLayoutId() = "manual"
-
-    internal fun manualRects(): List<Rect> {
-        return Prefs.manualHideRects(this, manualLayoutId(), orientationKey())
-    }
-
-    internal fun profileRects(): List<Rect> =
-        if (profileCreationId != null) profileCaptureRects
-        else Prefs.profileHideRects(this, profileId(), orientationKey())
-
-    internal fun saveManualRects(rects: List<Rect>) {
-        Prefs.saveManualHideRects(this, manualLayoutId(), orientationKey(), rects)
-        cachedManualRects = null
-    }
-
-    override fun saveProfileRects(rects: List<Rect>) {
-        Prefs.saveProfileHideRects(this, profileId(), orientationKey(), rects)
-        cachedProfileRects = null
-        cachedProfilePackage = ""
-    }
-
-    private var cachedKeyboardTop: Int? = null
-    private var cachedKeyboardTopTime = 0L
-
-    private fun keyboardTop(): Int? {
-        // Cache for 100ms so multiple manualDisplayRect calls in one scan don't re-query windows
-        val now = System.currentTimeMillis()
-        if (cachedKeyboardTop != null && now - cachedKeyboardTopTime < 100) return cachedKeyboardTop
-        cachedKeyboardTopTime = now
-        cachedKeyboardTop = windows.asSequence()
-            .filter { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
-            .mapNotNull { window ->
-                Rect().also { bounds ->
-                    runCatching { window.getBoundsInScreen(bounds) }.getOrNull()
-                }
-            }
-            .map { it.top }
-            .filter { it > 0 }
-            .minOrNull()
-        return cachedKeyboardTop
-    }
-
-    override fun manualDisplayRect(rect: Rect): Rect {
-        val top = keyboardTop() ?: return Rect(rect)
-        val screenHeight = resources.displayMetrics.heightPixels
-        val keyboardHeight = (screenHeight - top).coerceAtLeast(0)
-        if (keyboardHeight == 0) return Rect(rect)
-        val safeBottom = (top - dp(56)).coerceAtLeast(0)
-        if (rect.bottom <= safeBottom) return Rect(rect)
-
-        val shift = (rect.bottom - safeBottom).coerceAtLeast(0)
-        val shiftedTop = rect.top - shift
-        val shiftedBottom = rect.bottom - shift
-        val visibleTop = shiftedTop.coerceAtLeast(0)
-        val visibleBottom = shiftedBottom.coerceAtMost(safeBottom)
-        if (visibleBottom <= visibleTop) return Rect(visibleTop, visibleTop, visibleTop, visibleTop)
-        return Rect(rect.left, visibleTop, rect.right, visibleBottom)
-    }
-
-    override fun manualStoredRect(displayed: Rect, index: Int): Rect {
-        val top = keyboardTop() ?: return Rect(displayed)
-        val safeBottom = (top - dp(56)).coerceAtLeast(0)
-        val original = editableRects().getOrNull(index) ?: return Rect(displayed)
-        val shift = (original.bottom - safeBottom).coerceAtLeast(0)
-        return Rect(
-            displayed.left,
-            displayed.top + shift,
-            displayed.right,
-            displayed.bottom + shift
-        )
-    }
-
-    override fun editableDisplayRects() = editableRects().map { manualDisplayRect(it) }
-
     override fun beginProfileCreation() = profileEditor.begin()
 
     override fun saveProfileCreation() = profileEditor.save()
@@ -547,38 +437,6 @@ class AvatarService : AccessibilityService(), ProfileEditorHost {
         return UiText.translate(value, language, this)
     }
 override fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
-
-    internal fun ensureOverlay() {
-        val v = overlay
-        if (v == null || !v.isAttachedToWindow) {
-            v?.let { try { wm.removeViewImmediate(it) } catch (_: Exception) {} }
-            overlay = null
-            addOverlay()
-        }
-    }
-
-    private fun addOverlay() {
-        val v = OverlayView(this, this)
-        val lp = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            PixelFormat.TRANSLUCENT
-        )
-        lp.gravity = Gravity.TOP or Gravity.START
-        if (Build.VERSION.SDK_INT >= 28) {
-            lp.layoutInDisplayCutoutMode =
-                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-        }
-        wm.addView(v, lp)
-        overlay = v
-    }
-
-    internal fun Rect.area() = width() * height()
 
     override fun isExternalPackage(packageName: String?): Boolean =
         !packageName.isNullOrBlank() &&

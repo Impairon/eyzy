@@ -1,0 +1,78 @@
+package com.abo.avatarblackout
+
+import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.content.Context
+import android.content.Intent
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.BitmapFactory
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.Rect
+import android.graphics.RectF
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.View
+import android.widget.Toast
+import android.view.WindowManager
+import android.view.MotionEvent
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
+import android.content.res.Configuration
+import kotlin.math.max
+import java.io.File
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+internal fun AvatarService.exportAccessibilityTreeInternal(): File? {
+    lastExportWasUnsupported = false
+    if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0) return null
+    val root = rootInActiveWindow ?: return null
+    return try {
+        val pkg = runCatching { root.packageName?.toString().orEmpty() }.getOrDefault("")
+        if (pkg !in TARGETS) {
+            lastExportWasUnsupported = true
+            Log.w(TAG, "Refusing to export an unsupported package")
+            return null
+        }
+        val snapshot = StructureSanitizer.sanitize(TreeCapture.capture(root))
+        val metrics = resources.displayMetrics
+        val directory = File(filesDir, "diagnostics")
+        if (!directory.exists() && !directory.mkdirs()) return null
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+        val output = File(directory, "tree-$stamp.json")
+        val document = JSONObject().apply {
+            put("schemaVersion", 2)
+            put("source", "swizy-debug-export")
+            put("privacy", "Structure only. No text, descriptions, hints, labels, or user-authored content.")
+            put("device", JSONObject().apply {
+                put("density", metrics.density.toDouble())
+                put("widthPx", metrics.widthPixels)
+                put("heightPx", metrics.heightPixels)
+                put("sdk", Build.VERSION.SDK_INT)
+            })
+            put("root", snapshot.toJson())
+        }
+        output.writeText(document.toString(), Charsets.US_ASCII)
+        output
+    } catch (error: Exception) {
+        Log.e(TAG, "Could not export accessibility structure", error)
+        null
+    } finally {
+        runCatching { root.recycle() }
+    }
+}
+
+/**
+ * Key filtering is requested only while the headset feature is on, so with it off the service
+ * never sees (or delays) a single key press.
+ */
