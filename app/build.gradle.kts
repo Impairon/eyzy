@@ -18,6 +18,36 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    signingConfigs {
+        create("release") {
+            val storePath = providers.environmentVariable("ANDROID_KEYSTORE_PATH").orNull
+            val storePass = providers.environmentVariable("ANDROID_KEYSTORE_PASSWORD").orNull
+            val keyName = providers.environmentVariable("ANDROID_KEY_ALIAS").orNull
+            val keyPass = providers.environmentVariable("ANDROID_KEY_PASSWORD").orNull
+            if (!storePath.isNullOrBlank() && !storePass.isNullOrBlank() &&
+                !keyName.isNullOrBlank() && !keyPass.isNullOrBlank()
+            ) {
+                storeFile = file(storePath)
+                storePassword = storePass
+                keyAlias = keyName
+                keyPassword = keyPass
+            }
+        }
+    }
+    buildTypes {
+        getByName("release") {
+            val signingValues = listOf(
+                "ANDROID_KEYSTORE_PATH",
+                "ANDROID_KEYSTORE_PASSWORD",
+                "ANDROID_KEY_ALIAS",
+                "ANDROID_KEY_PASSWORD"
+            ).map { providers.environmentVariable(it).orNull }
+            if (signingValues.all { !it.isNullOrBlank() }) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+            isMinifyEnabled = false
+        }
+    }
 }
 
 dependencies {
