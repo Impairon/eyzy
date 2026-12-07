@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+while IFS= read -r -d '' path; do
+ case "$path" in
+  app/src/main/res/*) continue ;;
+  *-window.xml|window_dump*.xml|uiautomator*.xml) echo "Commit blocked: raw UI dump: $path" >&2; exit 1 ;;
+  app/src/test/resources/fixtures/*.json) python3 tools/check_fixtures.py "$path" ;;
+  swizy-diagnostics/*|swizy-diganosis/*) echo "Commit blocked: scrub diagnostic exports first." >&2; exit 1 ;;
+ esac
+done < <(git diff --cached --name-only --diff-filter=ACM -z)

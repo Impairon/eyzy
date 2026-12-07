@@ -62,6 +62,7 @@ class AvatarService : AccessibilityService() {
 
     /** Everything found in one app window. Telegram guesses are kept apart so they can be dropped or replaced. */
     private class Scan {
+        var nodeCount = 0
         val items = ArrayList<Item>()
         val avatarRects = ArrayList<Rect>()
         val tgRows = ArrayList<Item>()   // chat-list avatar guesses
@@ -190,25 +191,41 @@ class AvatarService : AccessibilityService() {
      * Writes a debug-only, privacy-safe accessibility tree snapshot.
      * User-authored text, descriptions, hints, and labels are never read or stored.
      */
+    private var lastExportWasUnsupported = false
+
     fun exportAccessibilityTree(): File? {
-        if (!((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0)) return null
+        lastExportWasUnsupported = false
+        if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0) return null
         val root = rootInActiveWindow ?: return null
         return try {
-            val snapshot = NodeInfo.snapshot(root)
-            val directory = getExternalFilesDir("diagnostics") ?: filesDir
+            val pkg = runCatching { root.packageName?.toString().orEmpty() }.getOrDefault("")
+            if (pkg !in TARGETS) {
+                lastExportWasUnsupported = true
+                Log.w(TAG, "Refusing to export an unsupported package")
+                return null
+            }
+            val snapshot = StructureSanitizer.sanitize(TreeCapture.capture(root))
+            val metrics = resources.displayMetrics
+            val directory = File(filesDir, "diagnostics")
             if (!directory.exists() && !directory.mkdirs()) return null
-            val timestamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
-            val output = File(directory, "accessibility-tree-$timestamp.json")
+            val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+            val output = File(directory, "tree-$stamp.json")
             val document = JSONObject().apply {
-                put("schemaVersion", 1)
-                put("capturedAt", System.currentTimeMillis())
-                put("privacy", "Text and content descriptions are intentionally omitted.")
+                put("schemaVersion", 2)
+                put("source", "swizy-debug-export")
+                put("privacy", "Structure only. No text, descriptions, hints, labels, or user-authored content.")
+                put("device", JSONObject().apply {
+                    put("density", metrics.density.toDouble())
+                    put("widthPx", metrics.widthPixels)
+                    put("heightPx", metrics.heightPixels)
+                    put("sdk", Build.VERSION.SDK_INT)
+                })
                 put("root", snapshot.toJson())
             }
-            output.writeText(document.toString(2), Charsets.UTF_8)
+            output.writeText(document.toString(), Charsets.US_ASCII)
             output
         } catch (error: Exception) {
-            Log.e(TAG, "Could not export accessibility tree", error)
+            Log.e(TAG, "Could not export accessibility structure", error)
             null
         } finally {
             runCatching { root.recycle() }
@@ -967,6 +984,9 @@ class AvatarService : AccessibilityService() {
         if (getSharedPreferences("avb", Context.MODE_PRIVATE).getString("app_language", "ar") != "ar") return value
         return when (value) {
             "Scan completed" -> "اكتمل الفحص"
+            "Structure saved" -> "تم حفظ البنية"
+            "Unsupported app" -> "تطبيق غير مدعوم"
+            "Could not capture structure" -> "تعذر حفظ البنية"
             "Add hidden area" -> "إضافة منطقة إخفاء"
             "Temporary reveal" -> "إظهار مؤقت"
             "Add profile" -> "إضافة ملف"
@@ -1200,7 +1220,20 @@ class AvatarService : AccessibilityService() {
                 }?.second
                 if (activeRoot != null) {
                     val sc = Scan()
-                    walk(activeRoot, sc, 0)
+                    val structure = walk(activeRoot, sc, 0)
+                    if (structure != null) {
+                        AvatarDetectionEngine.detectAll(
+                            structure, resources.displayMetrics.density,
+                            resources.displayMetrics.heightPixels
+                        ).forEach { candidate ->
+                            val mask = candidate.mask
+                            sc.items.add(Item(
+                                maskFor(Rect(mask.left, mask.top, mask.right, mask.bottom)),
+                                candidate.clip?.let { Rect(it.left, it.top, it.right, it.bottom) }
+                            ))
+                            sc.avatarRects.add(Rect(mask.left, mask.top, mask.right, mask.bottom))
+                        }
+                    }
                     if (maskMode == Prefs.MaskMode.SIMPLE) {
                         if (activePackage in TELEGRAM) {
                             if (!sc.hasInput) tgListLine(sc, out) else tgChat(sc, out)
@@ -1248,60 +1281,54 @@ class AvatarService : AccessibilityService() {
         if (Build.VERSION.SDK_INT < 33) node.recycle()
     }
 
-    private fun walk(n: AccessibilityNodeInfo, sc: Scan, depth: Int) {
-        if (depth > 45 || !n.isVisibleToUser) return
-        if (n.className?.contains("EditText") == true) sc.hasInput = true
+    private fun walk(n: AccessibilityNodeInfo, sc: Scan, depth: Int): NodeInfo? {
+        if (depth > 45 || sc.nodeCount >= 3000 || !n.isVisibleToUser) return null
+        sc.nodeCount++
         val bounds = scanBounds[depth]
         n.getBoundsInScreen(bounds)
-        val cls = n.className?.toString() ?: ""
-        avatarItem(n, bounds)?.let {
-            sc.items.add(it)
-            sc.avatarRects.add(Rect(bounds))
+        val stable = Rect(bounds)
+        val cls = n.className?.toString().orEmpty()
+        val pkg = n.packageName?.toString().orEmpty()
+        if (cls.contains("EditText")) sc.hasInput = true
+
+        if (runCatching { n.isPassword }.getOrDefault(false)) {
+            return NodeInfo("", "<password-field>", null,
+                NodeBounds(stable.left, stable.top, stable.right, stable.bottom), true)
         }
-        if (n.isScrollable || cls.contains("RecyclerView") ||
-            cls.contains("ListView") || cls.contains("ScrollView")
-        ) {
-            if (sc.scrollRect == null || bounds.area() > sc.scrollRect!!.area()) {
-                sc.scrollRect = Rect(bounds)
-            }
+        if (n.isScrollable || cls.contains("RecyclerView") || cls.contains("ListView") || cls.contains("ScrollView")) {
+            if (sc.scrollRect == null || stable.area() > sc.scrollRect!!.area()) sc.scrollRect = Rect(stable)
         }
-        // Telegram draws avatars itself and exposes no avatar nodes, so we work from its list rows.
-        // Keep this depth's bounds stable while descendants reuse their own scratch rectangles.
-        val telegramList = n.packageName?.toString() in TELEGRAM &&
+        val telegramList = pkg in TELEGRAM &&
             (cls.contains("RecyclerView") || cls.contains("RecyclerListView"))
-        val listBounds = if (telegramList) bounds else null
+        val listBounds = if (telegramList) stable else null
         if (listBounds != null) {
-            val cur = sc.listRect
-            if (cur == null || listBounds.area() > cur.area()) sc.listRect = Rect(listBounds)
+            val current = sc.listRect
+            if (current == null || listBounds.area() > current.area()) sc.listRect = Rect(listBounds)
         }
-        for (i in 0 until n.childCount) {
-            val child = n.getChild(i) ?: continue
+
+        val children = ArrayList<NodeInfo>()
+        for (index in 0 until n.childCount) {
+            if (sc.nodeCount >= 3000) break
+            val child = n.getChild(index) ?: continue
             try {
                 if (listBounds != null) {
                     telegramRow(child, listBounds, sc.tgRows)
                     telegramMsgRow(child, sc.msgRows)
                 }
-                walk(child, sc, depth + 1)
+                walk(child, sc, depth + 1)?.let(children::add)
             } finally {
                 recycleNode(child)
             }
         }
-    }
-
-    private fun avatarItem(n: AccessibilityNodeInfo, bounds: Rect): Item? {
-        val density = resources.displayMetrics.density
-        val candidate = AvatarDetectionEngine.classify(
-            packageName = n.packageName?.toString().orEmpty(),
-            viewId = n.viewIdResourceName,
-            className = n.className?.toString().orEmpty(),
-            bounds = Box(bounds.left, bounds.top, bounds.right, bounds.bottom),
-            density = density,
-            screenHeight = resources.displayMetrics.heightPixels
-        ) ?: return null
-        val mask = candidate.mask
-        val rect = maskFor(Rect(mask.left, mask.top, mask.right, mask.bottom))
-        val clip = candidate.clip?.let { Rect(it.left, it.top, it.right, it.bottom) }
-        return Item(rect, clip)
+        return NodeInfo(
+            pkg = pkg, className = cls, viewId = runCatching { n.viewIdResourceName }.getOrNull(),
+            bounds = NodeBounds(stable.left, stable.top, stable.right, stable.bottom),
+            visible = true, children = children,
+            clickable = runCatching { n.isClickable }.getOrDefault(false),
+            scrollable = runCatching { n.isScrollable }.getOrDefault(false),
+            enabled = runCatching { n.isEnabled }.getOrDefault(false),
+            focusable = runCatching { n.isFocusable }.getOrDefault(false)
+        )
     }
 
     private fun lineFor(sc: Scan): Item? {
@@ -1838,10 +1865,10 @@ class AvatarService : AccessibilityService() {
             if (!menu && !dragging && isAttachedToWindow) {
                 exportTreeLongPressTriggered = true
                 val output = this@AvatarService.exportAccessibilityTree()
-                val message = if (output != null) {
-                    "Accessibility tree saved"
-                } else {
-                    "Could not capture accessibility tree"
+                val message = when {
+                    output != null -> "Structure saved"
+                    lastExportWasUnsupported -> "Unsupported app"
+                    else -> "Could not capture structure"
                 }
                 Toast.makeText(this@AvatarService, menuLabel(message), Toast.LENGTH_LONG).show()
             }
