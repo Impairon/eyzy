@@ -352,161 +352,20 @@ class AvatarService : AccessibilityService(), ProfileEditorHost {
         doScan()
     }
 
-    override fun beginManualHideSelection() {
-        if (!Prefs.isEnabled(this) || !manualSessionActive) return
-        selectionStart = null
-        removeControl()
-        overlay?.setSelectionMode(true)
-        setOverlayTouchable(true)
-    }
-
-    override fun finishManualSelection(rect: Rect) {
-        if (rect.width() < dp(12) || rect.height() < dp(12)) {
-            overlay?.setSelectionMode(false)
-            setOverlayTouchable(false)
-            addControl()
-            return
-        }
-        if (profileCreationId != null) {
-            profileCaptureRects.add(Rect(rect))
-        } else {
-            saveManualRects(manualRects() + rect)
-        }
-        Prefs.setManualHideVisible(this, true)
-        overlay?.setSelectionMode(false)
-        setOverlayTouchable(false)
-        addControl()
-        doScan()
-    }
-
-    override fun removeLastManualArea() {
-        val areas = editableRects()
-        if (areas.isEmpty()) return
-        saveEditableRects(areas.dropLast(1))
-        doScan()
-    }
-
-    override fun removeAllManualAreas() {
-        val areas = editableRects()
-        if (areas.isEmpty()) return
-        if (profileCreationId != null ||
-            (profileRects().isNotEmpty() && manualRects().isEmpty())
-        ) {
-            if (profileCreationId != null) profileCaptureRects.clear()
-            else saveProfileRects(emptyList())
-            doScan()
-            return
-        }
-        Prefs.clearManualHide(this)
-        saveManualRects(emptyList())
-        Prefs.setManualHideVisible(this, true)
-        doScan()
-    }
-
-    private fun editableRects(): List<Rect> {
-        if (profileCreationId != null) return profileCaptureRects
-        val profile = profileRects()
-        return if (profile.isNotEmpty() && manualRects().isEmpty()) profile else manualRects()
-    }
-
-    private fun saveEditableRects(rects: List<Rect>) {
-        if (profileCreationId != null) {
-            profileEditor.replaceRects(rects)
-            cachedProfileRects = null
-            cachedProfilePackage = ""
-        } else if (profileRects().isNotEmpty() && manualRects().isEmpty()) {
-            saveProfileRects(rects)
-        } else {
-            saveManualRects(rects)
-        }
-    }
-
-    override fun toggleManualAreas() {
-        Prefs.setManualHideVisible(this, !Prefs.manualHideVisible(this))
-        doScan()
-    }
-
-    override fun beginManualAreaMove() {
-        if (!Prefs.isEnabled(this) || !manualSessionActive) return
-        movingAreaIndex = -1
-        movingAreaStart = null
-        movingTouchOffset = null
-        movingPreview = null
-        removeControl()
-        overlay?.setMoveMode(true)
-        setOverlayTouchable(true)
-    }
-
-    override fun beginManualAreaResize() {
-        if (!Prefs.isEnabled(this) || !manualSessionActive) return
-        resizingAreaIndex = -1
-        resizingTouchOffset = null
-        resizingPreview = null
-        removeControl()
-        overlay?.setResizeMode(true)
-        setOverlayTouchable(true)
-    }
-
-    override fun finishManualAreaMove(index: Int, start: Pair<Float, Float>, end: Pair<Float, Float>) {
-        val areas = editableRects()
-        if (index in areas.indices) {
-            val updated = areas.toMutableList()
-            updated[index] = movingPreview ?: movedArea(areas[index], start, end)
-            saveEditableRects(updated)
-        }
-        movingAreaIndex = -1
-        movingAreaStart = null
-        movingTouchOffset = null
-        movingPreview = null
-        overlay?.setMoveMode(false)
-        setOverlayTouchable(false)
-        addControl()
-        doScan()
-    }
-
-    private fun movedArea(old: Rect, start: Pair<Float, Float>, end: Pair<Float, Float>): Rect {
-        val screenW = resources.displayMetrics.widthPixels
-        val screenH = resources.displayMetrics.heightPixels
-        val left = (old.left + end.first - start.first).toInt()
-            .coerceIn(0, (screenW - old.width()).coerceAtLeast(0))
-        val top = (old.top + end.second - start.second).toInt()
-            .coerceIn(0, (screenH - old.height()).coerceAtLeast(0))
-        return Rect(left, top, left + old.width(), top + old.height())
-    }
-
-    override fun areaAtTouch(old: Rect, x: Float, y: Float, offset: Pair<Float, Float>): Rect {
-        val screenW = resources.displayMetrics.widthPixels
-        val screenH = resources.displayMetrics.heightPixels
-        val left = (x - offset.first).toInt()
-            .coerceIn(0, (screenW - old.width()).coerceAtLeast(0))
-        val top = (y - offset.second).toInt()
-            .coerceIn(0, (screenH - old.height()).coerceAtLeast(0))
-        return Rect(left, top, left + old.width(), top + old.height())
-    }
-
-    override fun resizedArea(old: Rect, x: Float, y: Float, offset: Pair<Float, Float>): Rect {
-        val screenW = resources.displayMetrics.widthPixels
-        val screenH = resources.displayMetrics.heightPixels
-        val right = (x - offset.first).toInt().coerceIn(old.left + dp(12), screenW)
-        val bottom = (y - offset.second).toInt().coerceIn(old.top + dp(12), screenH)
-        return Rect(old.left, old.top, right, bottom)
-    }
-
-    override fun finishManualAreaResize() {
-        val areas = editableRects()
-        if (resizingAreaIndex in areas.indices && resizingPreview != null) {
-            val updated = areas.toMutableList()
-            updated[resizingAreaIndex] = resizingPreview!!
-            saveEditableRects(updated)
-        }
-        resizingAreaIndex = -1
-        resizingTouchOffset = null
-        resizingPreview = null
-        overlay?.setResizeMode(false)
-        setOverlayTouchable(false)
-        addControl()
-        doScan()
-    }
+    override fun beginManualHideSelection() = beginManualHideSelectionImpl()
+    override fun finishManualSelection(rect: Rect) = finishManualSelectionImpl(rect)
+    override fun removeLastManualArea() = removeLastManualAreaImpl()
+    override fun removeAllManualAreas() = removeAllManualAreasImpl()
+    override fun toggleManualAreas() = toggleManualAreasImpl()
+    override fun beginManualAreaMove() = beginManualAreaMoveImpl()
+    override fun beginManualAreaResize() = beginManualAreaResizeImpl()
+    override fun finishManualAreaMove(index: Int, start: Pair<Float, Float>, end: Pair<Float, Float>) =
+        finishManualAreaMoveImpl(index, start, end)
+    override fun areaAtTouch(old: Rect, x: Float, y: Float, offset: Pair<Float, Float>): Rect =
+        areaAtTouchImpl(old, x, y, offset)
+    override fun resizedArea(old: Rect, x: Float, y: Float, offset: Pair<Float, Float>): Rect =
+        resizedAreaImpl(old, x, y, offset)
+    override fun finishManualAreaResize() = finishManualAreaResizeImpl()
 
     override fun setOverlayTouchable(touchable: Boolean) {
         overlay?.let {
@@ -570,11 +429,11 @@ class AvatarService : AccessibilityService(), ProfileEditorHost {
 
     internal fun manualLayoutId() = "manual"
 
-    private fun manualRects(): List<Rect> {
+    internal fun manualRects(): List<Rect> {
         return Prefs.manualHideRects(this, manualLayoutId(), orientationKey())
     }
 
-    private fun profileRects(): List<Rect> =
+    internal fun profileRects(): List<Rect> =
         if (profileCreationId != null) profileCaptureRects
         else Prefs.profileHideRects(this, profileId(), orientationKey())
 
