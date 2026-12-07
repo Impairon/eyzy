@@ -41,7 +41,7 @@ class AvatarService : AccessibilityService(), ProfileEditorHost {
         private val TELEGRAM = setOf(
             "org.telegram.messenger", "org.telegram.messenger.web", "org.telegram.plus"
         )
-        private val TARGETS = setOf(
+        internal val TARGETS = setOf(
             "com.whatsapp", "com.whatsapp.w4b", "com.linkedin.android", "org.thunderdog.challegram", "com.instagram.android"
         ) + TELEGRAM
         private const val LINKEDIN = "com.linkedin.android"
@@ -54,7 +54,7 @@ class AvatarService : AccessibilityService(), ProfileEditorHost {
     private lateinit var wm: WindowManager
     override val context: Context get() = this
     override val icon get() = controlIcon
-    private var overlay: OverlayView? = null
+    internal var overlay: OverlayView? = null
     private var control: ControlView? = null
     private var closeTarget: CloseTargetView? = null
     override var manualSessionActive = false
@@ -63,7 +63,7 @@ class AvatarService : AccessibilityService(), ProfileEditorHost {
         private set
     private val temporaryRevealTimeout = Runnable { endTemporaryReveal() }
     override var selectionStart: Pair<Float, Float>? = null
-    private val profileEditor by lazy(LazyThreadSafetyMode.NONE) { ProfileEditor(this) }
+    internal val profileEditor by lazy(LazyThreadSafetyMode.NONE) { ProfileEditor(this) }
     override var movingAreaIndex: Int
         get() = profileEditor.movingAreaIndex
         set(value) { profileEditor.movingAreaIndex = value }
@@ -86,31 +86,31 @@ class AvatarService : AccessibilityService(), ProfileEditorHost {
         get() = profileEditor.resizingPreview
         set(value) { profileEditor.resizingPreview = value }
     override val profileCreationId: String? get() = profileEditor.id
-    private val profileCreationPackage: String? get() = profileEditor.packageName
-    private val profileCaptureRects: MutableList<Rect> get() = profileEditor.rects
+    internal val profileCreationPackage: String? get() = profileEditor.packageName
+    internal val profileCaptureRects: MutableList<Rect> get() = profileEditor.rects
     private val profileCreationNew: Boolean get() = profileEditor.isNew
     override var activePackage = ""
         private set
-    private var lastEventPackage = ""
-    private var lastEventPackageAt = 0L
-    private var cachedProfileRects: List<Rect>? = null
-    private var cachedProfilePackage = ""
-    private var cachedManualRects: List<Rect>? = null
-    private var cachedHasProfile = false
-    private var cachedHasProfilePackage = ""
+    internal var lastEventPackage = ""
+    internal var lastEventPackageAt = 0L
+    internal var cachedProfileRects: List<Rect>? = null
+    internal var cachedProfilePackage = ""
+    internal var cachedManualRects: List<Rect>? = null
+    internal var cachedHasProfile = false
+    internal var cachedHasProfilePackage = ""
     private val headsetAnnouncer by lazy(LazyThreadSafetyMode.NONE) {
         HeadsetTimeAnnouncer(applicationContext, handler)
     }
     private val handler = Handler(Looper.getMainLooper())
-    private var lastRenderKey: String? = null
-    private var lastScanAt = 0L
+    internal var lastRenderKey: String? = null
+    internal var lastScanAt = 0L
     // Decode the 500px source at one-quarter size; the paw is drawn at roughly 32dp.
     private val controlIcon by lazy {
         val options = BitmapFactory.Options().apply { inSampleSize = 4 }
         BitmapFactory.decodeResource(resources, R.drawable.swizy_logo_small, options)
     }
-    private val scan = Runnable { doScan() }
-    private val screenScanner by lazy(LazyThreadSafetyMode.NONE) { ScreenScanner(this, TELEGRAM) }
+    internal val scan = Runnable { doScan() }
+    internal val screenScanner by lazy(LazyThreadSafetyMode.NONE) { ScreenScanner(this, TELEGRAM) }
     // Reuse one bounds object per recursion depth instead of allocating one for every node.
     // safety net: rescan every second so a missed event or a dropped overlay recovers by itself
     private val tick = object : Runnable {
@@ -214,7 +214,6 @@ class AvatarService : AccessibilityService(), ProfileEditorHost {
 
     override fun onKeyEvent(event: KeyEvent): Boolean =
         headsetAnnouncer.onKeyEvent(event)
-
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
@@ -566,10 +565,10 @@ class AvatarService : AccessibilityService(), ProfileEditorHost {
             "portrait"
         }
 
-    private fun profileId() =
+    internal fun profileId() =
         profileCreationId ?: Prefs.profileForPackage(this, activePackage).id
 
-    private fun manualLayoutId() = "manual"
+    internal fun manualLayoutId() = "manual"
 
     private fun manualRects(): List<Rect> {
         return Prefs.manualHideRects(this, manualLayoutId(), orientationKey())
@@ -579,7 +578,7 @@ class AvatarService : AccessibilityService(), ProfileEditorHost {
         if (profileCreationId != null) profileCaptureRects
         else Prefs.profileHideRects(this, profileId(), orientationKey())
 
-    private fun saveManualRects(rects: List<Rect>) {
+    internal fun saveManualRects(rects: List<Rect>) {
         Prefs.saveManualHideRects(this, manualLayoutId(), orientationKey(), rects)
         cachedManualRects = null
     }
@@ -690,7 +689,7 @@ class AvatarService : AccessibilityService(), ProfileEditorHost {
     }
 override fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
-    private fun ensureOverlay() {
+    internal fun ensureOverlay() {
         val v = overlay
         if (v == null || !v.isAttachedToWindow) {
             v?.let { try { wm.removeViewImmediate(it) } catch (_: Exception) {} }
@@ -720,7 +719,7 @@ override fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
         overlay = v
     }
 
-    private fun Rect.area() = width() * height()
+    internal fun Rect.area() = width() * height()
 
     override fun isExternalPackage(packageName: String?): Boolean =
         !packageName.isNullOrBlank() &&
@@ -731,38 +730,6 @@ override fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
      * Resolve only the top application window. Returning its root lets detection and masking
      * share the same node tree, and prevents us from walking background app windows.
      */
-    private fun foregroundWindow(): Pair<String, AccessibilityNodeInfo>? {
-        val window = windows.asSequence()
-            .filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
-            .maxWithOrNull(
-                compareBy<AccessibilityWindowInfo> { it.isFocused }
-                    .thenBy { it.isActive }
-                    .thenBy { it.layer }
-            ) ?: return null
-
-        return runCatching {
-            val root = if (Build.VERSION.SDK_INT >= 33) {
-                window.getRoot(AccessibilityNodeInfo.FLAG_PREFETCH_DESCENDANTS_HYBRID)
-            } else {
-                window.root
-            } ?: return@runCatching null
-            val packageName = root.packageName?.toString()
-            if (packageName.isNullOrBlank()) {
-                recycleNode(root)
-                null
-            } else {
-                packageName to root
-            }
-        }.getOrNull()
-    }
-
-    private val relevanceCache = HashMap<String, Boolean>()
-
-    private fun isRelevantPackage(packageName: String): Boolean =
-        relevanceCache.getOrPut(packageName) {
-            packageName in TARGETS || Prefs.hasProfileForPackage(this, packageName)
-        }
-
     override fun invalidateProfileCache() {
         relevanceCache.clear()
         cachedProfileRects = null
@@ -772,176 +739,7 @@ override fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
         cachedHasProfilePackage = ""
     }
 
-    private fun hasProfileCached(): Boolean {
-        val pkg = activePackage
-        if (cachedHasProfilePackage == pkg) return cachedHasProfile
-        cachedHasProfilePackage = pkg
-        cachedHasProfile = Prefs.hasProfileForPackage(this, pkg)
-        return cachedHasProfile
+    override fun doScan(): Boolean = scanNow()
     }
-
-    private fun profileRectsCached(): List<Rect> {
-        val pkg = activePackage
-        if (cachedProfilePackage == pkg && cachedProfileRects != null) return cachedProfileRects!!
-        cachedProfilePackage = pkg
-        cachedProfileRects = if (profileCreationId != null) profileCaptureRects
-            else Prefs.profileHideRects(this, profileId(), orientationKey())
-        return cachedProfileRects!!
-    }
-
-    private fun manualRectsCached(): List<Rect> {
-        if (cachedManualRects != null) return cachedManualRects!!
-        cachedManualRects = Prefs.manualHideRects(this, manualLayoutId(), orientationKey())
-        return cachedManualRects!!
-    }
-
-    override fun doScan(): Boolean {
-        lastScanAt = SystemClock.elapsedRealtime()
-        var rootToRecycle: AccessibilityNodeInfo? = null
-        try {
-            // The Quick Settings master switch is authoritative. Lifecycle callbacks and delayed
-            // scans must never resurrect profile boxes or the floating paw while it is off.
-            if (!Prefs.isEnabled(this)) {
-                overlay?.setStyle(false, false, Color.BLACK, 255)
-                lastRenderKey = "empty"
-                overlay?.setItems(emptyList())
-                manualSessionActive = false
-                removeControl()
-                if (profileCreationId != null) cancelProfileCreation()
-                return false
-            }
-            if (temporaryRevealActive) {
-                lastRenderKey = "temporary-reveal"
-                overlay?.setItems(emptyList())
-                return false
-            }
-            ensureOverlay()
-            val maskMode = Prefs.maskMode(this)
-            val overlayColor = when (Prefs.boxColor(this)) {
-                Prefs.BoxColor.BLACK -> Color.BLACK
-                Prefs.BoxColor.PURPLE -> Color.rgb(139, 92, 246)
-                Prefs.BoxColor.WHITE -> Color.WHITE
-            }
-            overlay?.setStyle(
-                maskMode == Prefs.MaskMode.DYNAMIC,
-                Prefs.privacyIndicator(this),
-                overlayColor,
-                Prefs.boxOpacity(this) * 255 / 100
-            )
-            // Prefer the actual top window. Use a recent event package only during the brief
-            // transition where Android has not exposed a root yet.
-            val foreground = foregroundWindow()
-            rootToRecycle = foreground?.second
-            val topPackage = foreground?.first
-            val hintAge = SystemClock.elapsedRealtime() - lastEventPackageAt
-            val eventPackage = lastEventPackage.takeIf {
-                topPackage == null && isExternalPackage(it) &&
-                    lastEventPackageAt > 0L && hintAge in 0L..1500L
-            }
-            val detectedPackage = when {
-                topPackage != null -> topPackage.takeIf(::isExternalPackage).orEmpty()
-                else -> eventPackage.orEmpty()
-            }
-            if (detectedPackage != activePackage) {
-                activePackage = detectedPackage
-                invalidateProfileCache()
-                if (hasProfileCached()) Prefs.setManualHideVisible(this, true)
-                Log.d(TAG, "foreground package changed to $activePackage")
-            }
-            val out = ArrayList<OverlayItem>()
-            val hasActiveProfile = hasProfileCached()
-            var currentProfileRects = profileRectsCached()
-            var currentManualRects = manualRectsCached()
-            // Migrate the pre-profile global rectangle once, preserving its visibility setting.
-            if (currentManualRects.isEmpty()) {
-                val legacyManualRects = Prefs.manualHideRects(this)
-                if (legacyManualRects.isNotEmpty()) {
-                    saveManualRects(legacyManualRects)
-                    Prefs.clearLegacyManualHideRects(this)
-                    currentManualRects = legacyManualRects
-                }
-            }
-            // Legacy profile data is only consulted when the current profile has no saved areas.
-            if (hasActiveProfile && currentProfileRects.isEmpty() &&
-                (profileCreationId == null || profileCreationPackage == activePackage)
-            ) {
-                val legacyProfileRects = Prefs.manualHideRects(this, profileId(), orientationKey())
-                if (legacyProfileRects.isNotEmpty()) {
-                    saveProfileRects(legacyProfileRects)
-                    Prefs.clearManualHideRects(this, profileId(), orientationKey())
-                    if (profileCreationId != null && profileCreationPackage == activePackage) {
-                        profileEditor.replaceRects(legacyProfileRects)
-                    }
-                    currentProfileRects = legacyProfileRects
-                }
-            }
-            val manualVisible = Prefs.manualHideVisible(this)
-            val isTarget = activePackage in TARGETS
-            // Short-circuit: no profile, no manual boxes, not a target app → nothing to draw
-            if (!hasActiveProfile &&
-                (currentManualRects.isEmpty() || !manualVisible) &&
-                !isTarget &&
-                profileCreationId == null
-            ) {
-                if (lastRenderKey != "empty") {
-                    lastRenderKey = "empty"
-                    overlay?.setItems(emptyList())
-                }
-                return true
-            }
-            val manualItems = if (manualVisible && currentManualRects.isNotEmpty()) {
-                currentManualRects.map { OverlayItem(manualDisplayRect(it), forceRect = true) }
-            } else emptyList()
-            val isEditingThisApp =
-                profileCreationId != null && profileCreationPackage == activePackage
-            val profileItems = if (manualVisible &&
-                (isEditingThisApp || (profileCreationId == null && hasActiveProfile)) &&
-                currentProfileRects.isNotEmpty()
-            ) {
-                currentProfileRects.map { OverlayItem(manualDisplayRect(it), forceRect = true) }
-            } else emptyList()
-            out.addAll(manualItems)
-            out.addAll(profileItems)
-            if (maskMode != Prefs.MaskMode.NONE) {
-                val activeRoot = foreground?.takeIf {
-                    it.first == activePackage && it.first in TARGETS
-                }?.second
-                if (activeRoot != null) {
-                    out.addAll(screenScanner.scan(activeRoot, activePackage, maskMode))
-                }
-            }
-            // if a big container and a bigger-than-half child both matched, keep the child
-            val finalItems = out.filter { a ->
-                out.none { b ->
-                    b !== a && a.rect != b.rect && a.rect.contains(b.rect) &&
-                        b.rect.area() * 2 >= a.rect.area()
-                }
-            }
-            val uniqueItems = finalItems.distinctBy { it.rect }.toMutableList()
-            manualItems.asReversed().forEach { manual ->
-                if (uniqueItems.none { it.rect == manual.rect }) uniqueItems.add(0, manual)
-            }
-            val renderKey = uniqueItems.joinToString("|") {
-                "${it.rect.left},${it.rect.top},${it.rect.right},${it.rect.bottom}," +
-                "${it.clip?.left},${it.clip?.top},${it.clip?.right},${it.clip?.bottom},${it.forceRect}"
-            }
-            if (renderKey != lastRenderKey) {
-                lastRenderKey = renderKey
-                overlay?.setItems(uniqueItems)
-            }
-            return true
-        } catch (e: Exception) {
-            Log.w(TAG, "scan failed", e)
-            return false
-        } finally {
-            rootToRecycle?.let(::recycleNode)
-        }
-    }
-
-    @Suppress("DEPRECATION")
-    private fun recycleNode(node: AccessibilityNodeInfo) {
-        if (Build.VERSION.SDK_INT < 33) node.recycle()
-    }
-
 
 }
