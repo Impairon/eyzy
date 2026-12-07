@@ -33,7 +33,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-class AvatarService : AccessibilityService(), ControlHost {
+class AvatarService : AccessibilityService(), ProfileEditorHost {
 
     companion object {
         private const val TAG = "Swizy"
@@ -73,18 +73,32 @@ class AvatarService : AccessibilityService(), ControlHost {
         private set
     private val temporaryRevealTimeout = Runnable { endTemporaryReveal() }
     override var selectionStart: Pair<Float, Float>? = null
-    override var movingAreaIndex = -1
-    override var movingAreaStart: Pair<Float, Float>? = null
-    override var movingTouchOffset: Pair<Float, Float>? = null
-    override var movingPreview: Rect? = null
-    override var resizingAreaIndex = -1
-    override var resizingTouchOffset: Pair<Float, Float>? = null
-    override var resizingPreview: Rect? = null
-    override var profileCreationId: String? = null
-        private set
-    private var profileCreationPackage: String? = null
-    private var profileCaptureRects = mutableListOf<Rect>()
-    private var profileCreationNew = false
+    private val profileEditor by lazy(LazyThreadSafetyMode.NONE) { ProfileEditor(this) }
+    override var movingAreaIndex: Int
+        get() = profileEditor.movingAreaIndex
+        set(value) { profileEditor.movingAreaIndex = value }
+    override var movingAreaStart: Pair<Float, Float>?
+        get() = profileEditor.movingAreaStart
+        set(value) { profileEditor.movingAreaStart = value }
+    override var movingTouchOffset: Pair<Float, Float>?
+        get() = profileEditor.movingTouchOffset
+        set(value) { profileEditor.movingTouchOffset = value }
+    override var movingPreview: Rect?
+        get() = profileEditor.movingPreview
+        set(value) { profileEditor.movingPreview = value }
+    override var resizingAreaIndex: Int
+        get() = profileEditor.resizingAreaIndex
+        set(value) { profileEditor.resizingAreaIndex = value }
+    override var resizingTouchOffset: Pair<Float, Float>?
+        get() = profileEditor.resizingTouchOffset
+        set(value) { profileEditor.resizingTouchOffset = value }
+    override var resizingPreview: Rect?
+        get() = profileEditor.resizingPreview
+        set(value) { profileEditor.resizingPreview = value }
+    override val profileCreationId: String? get() = profileEditor.id
+    private val profileCreationPackage: String? get() = profileEditor.packageName
+    private val profileCaptureRects: MutableList<Rect> get() = profileEditor.rects
+    private val profileCreationNew: Boolean get() = profileEditor.isNew
     override var activePackage = ""
         private set
     private var lastEventPackage = ""
@@ -142,10 +156,7 @@ class AvatarService : AccessibilityService(), ControlHost {
         hideCloseTarget()
         headsetAnnouncer.shutdown()
         manualSessionActive = false
-        profileCreationId = null
-        profileCreationPackage = null
-        profileCaptureRects = mutableListOf()
-        profileCreationNew = false
+        profileEditor.reset()
         return super.onUnbind(intent)
     }
 
@@ -411,7 +422,7 @@ class AvatarService : AccessibilityService(), ControlHost {
 
     private fun saveEditableRects(rects: List<Rect>) {
         if (profileCreationId != null) {
-            profileCaptureRects = rects.map { Rect(it) }.toMutableList()
+            profileEditor.setRects(rects)
             cachedProfileRects = null
             cachedProfilePackage = ""
         } else if (profileRects().isNotEmpty() && manualRects().isEmpty()) {
@@ -523,6 +534,8 @@ class AvatarService : AccessibilityService(), ControlHost {
         }
     }
 
+    override fun invalidateControl() { control?.invalidate() }
+
     override fun updateControlLayout(view: View, params: WindowManager.LayoutParams) {
         wm.updateViewLayout(view, params)
     }
@@ -581,7 +594,7 @@ class AvatarService : AccessibilityService(), ControlHost {
         cachedManualRects = null
     }
 
-    private fun saveProfileRects(rects: List<Rect>) {
+    override fun saveProfileRects(rects: List<Rect>) {
         Prefs.saveProfileHideRects(this, profileId(), orientationKey(), rects)
         cachedProfileRects = null
         cachedProfilePackage = ""
@@ -640,72 +653,13 @@ class AvatarService : AccessibilityService(), ControlHost {
 
     override fun editableDisplayRects() = editableRects().map { manualDisplayRect(it) }
 
-    override fun beginProfileCreation() {
-        if (!Prefs.isEnabled(this) || !manualSessionActive) return
-        val packageName = activePackage
-        if (!isExternalPackage(packageName)) {
-            Toast.makeText(
-                this,
-                menuLabel("Open the app you want to configure first"),
-                Toast.LENGTH_SHORT
-            ).show()
-            return
-        }
-        val hadProfile = Prefs.hasProfileForPackage(this, packageName)
-        val existing = Prefs.profileForPackage(this, packageName)
-        val profile = if (hadProfile) existing else Prefs.addProfile(
-            this,
-            "Profile ${packageName.substringAfterLast('.')}",
-            packageName
-        )
-        profileCreationId = profile.id
-        profileCreationPackage = packageName
-        profileCreationNew = !hadProfile
-        profileCaptureRects = if (hadProfile) {
-            Prefs.profileHideRects(this, profile.id, orientationKey())
-                .map { Rect(it) }.toMutableList()
-        } else mutableListOf()
-        invalidateProfileCache()
-        removeControl()
-        addControl()
-        control?.invalidate()
-        doScan()
-    }
+    override fun beginProfileCreation() = profileEditor.begin()
 
-    override fun saveProfileCreation() {
-        val id = profileCreationId ?: return
-        val packageName = profileCreationPackage
-        if (packageName == null || packageName != activePackage) {
-            Toast.makeText(
-                this,
-                menuLabel("Return to the app being configured before saving"),
-                Toast.LENGTH_SHORT
-            ).show()
-            return
-        }
-        saveProfileRects(profileCaptureRects)
-        Prefs.renameProfile(this, id, packageName.substringAfterLast('.').ifBlank { "Profile" })
-        profileCreationId = null
-        profileCreationPackage = null
-        profileCaptureRects = mutableListOf()
-        profileCreationNew = false
-        invalidateProfileCache()
-        control?.invalidate()
-        doScan()
-    }
+    override fun saveProfileCreation() = profileEditor.save()
 
-    override fun cancelProfileCreation() {
-        if (profileCreationNew) {
-            profileCreationId?.let { Prefs.deleteProfile(this, it) }
-        }
-        profileCreationId = null
-        profileCreationPackage = null
-        profileCaptureRects = mutableListOf()
-        profileCreationNew = false
-        invalidateProfileCache()
-    }
+    override fun cancelProfileCreation() = profileEditor.cancel()
 
-    private fun removeControl() {
+    override fun removeControl() {
         control?.let { try { wm.removeView(it) } catch (_: Exception) {} }
         control = null
         hideCloseTarget()
@@ -801,7 +755,7 @@ class AvatarService : AccessibilityService(), ControlHost {
 
     private fun Rect.area() = width() * height()
 
-    private fun isExternalPackage(packageName: String?): Boolean =
+    override fun isExternalPackage(packageName: String?): Boolean =
         !packageName.isNullOrBlank() &&
             packageName != applicationContext.packageName &&
             packageName != "com.android.systemui"
@@ -842,7 +796,7 @@ class AvatarService : AccessibilityService(), ControlHost {
             packageName in TARGETS || Prefs.hasProfileForPackage(this, packageName)
         }
 
-    private fun invalidateProfileCache() {
+    override fun invalidateProfileCache() {
         relevanceCache.clear()
         cachedProfileRects = null
         cachedProfilePackage = ""
@@ -949,7 +903,7 @@ class AvatarService : AccessibilityService(), ControlHost {
                     saveProfileRects(legacyProfileRects)
                     Prefs.clearManualHideRects(this, profileId(), orientationKey())
                     if (profileCreationId != null && profileCreationPackage == activePackage) {
-                        profileCaptureRects = legacyProfileRects.map { Rect(it) }.toMutableList()
+                        profileEditor.setRects(legacyProfileRects)
                     }
                     currentProfileRects = legacyProfileRects
                 }
