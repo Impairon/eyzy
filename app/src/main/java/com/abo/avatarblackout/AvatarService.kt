@@ -316,7 +316,7 @@ class AvatarService : AccessibilityService(), ControlHost {
     fun announceCurrentTime() = headsetAnnouncer.announceCurrentTime()
 
     /** Temporarily removes all masks while the reveal control is held. */
-    fun beginTemporaryReveal() {
+    override fun beginTemporaryReveal() {
         if (!Prefs.isEnabled(this)) return
         temporaryRevealActive = true
         handler.removeCallbacks(temporaryRevealTimeout)
@@ -326,7 +326,7 @@ class AvatarService : AccessibilityService(), ControlHost {
     }
 
     /** Restores protection on release, interruption, or the safety timeout. */
-    fun endTemporaryReveal() {
+    override fun endTemporaryReveal() {
         if (!temporaryRevealActive) return
         temporaryRevealActive = false
         handler.removeCallbacks(temporaryRevealTimeout)
@@ -522,6 +522,12 @@ class AvatarService : AccessibilityService(), ControlHost {
             wm.updateViewLayout(it, lp)
         }
     }
+
+    override fun updateControlLayout(view: View, params: WindowManager.LayoutParams) {
+        wm.updateViewLayout(view, params)
+    }
+
+    override fun isCurrentControl(view: View): Boolean = control === view
 
     override fun addControl() {
         if (control != null || !manualSessionActive) return
