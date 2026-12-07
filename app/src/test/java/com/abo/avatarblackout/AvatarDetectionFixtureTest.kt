@@ -20,4 +20,22 @@ class AvatarDetectionFixtureTest{
   listOf("whatsapp-structure-335.json","whatsapp-structure-333.json","whatsapp-structure-431.json","telegram-structure-71.json","telegram-structure-109.json").forEach{visit(Fixtures.load(it).root)}
   assertTrue("Unexpected IDs: ${found-reviewed}",reviewed.containsAll(found));assertTrue(found.isNotEmpty())
  }
+
+ @Test fun telegramContactsFixturePreservesAvatarRowStructure(){
+  val f=Fixtures.load("telegram-contacts-structure.json")
+  val rows=mutableListOf<NodeInfo>()
+  fun visit(n:NodeInfo){
+   if(n.pkg=="org.telegram.messenger"&&n.className=="android.widget.CheckBox")rows.add(n)
+   n.children.forEach(::visit)
+  }
+  visit(f.root)
+  assertTrue("Telegram contact rows missing",rows.isNotEmpty())
+  val row=rows.first()
+  val avatar=row.children.single{it.className=="android.view.View"}
+  assertTrue(avatar.bounds.width in (32*f.density).toInt()..(56*f.density).toInt())
+  assertEquals(2,row.children.count{it.className=="android.widget.TextView"&&it.bounds.bottom>it.bounds.top})
+  assertTrue(row.children.any{it.className=="android.widget.Switch"})
+  assertTrue("Repeated contact rows were not preserved",rows.any{it.repeat>=2})
+ }
+
 }
