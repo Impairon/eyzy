@@ -340,7 +340,7 @@ class MainActivity : FragmentActivity() {
         }
     }
 
-    internal val accelMagListener = object : SensorEventListener {
+    internal inner class AccelMagListener : SensorEventListener {
         internal val gravity = FloatArray(3)
         private val geomagnetic = FloatArray(3)
         private var hasGravity = false
@@ -398,6 +398,8 @@ class MainActivity : FragmentActivity() {
             }
         }
     }
+
+    internal val accelMagListener = AccelMagListener()
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         if (menu.visibility == View.VISIBLE && event.actionMasked == MotionEvent.ACTION_DOWN) {
