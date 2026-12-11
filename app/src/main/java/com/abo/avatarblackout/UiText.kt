@@ -209,7 +209,9 @@ object UiText {
         "Resize black boxes" to R.string.ui_text_196,
         "Drag over the area to hide" to R.string.ui_text_197,
         "Drag a black box to move it" to R.string.ui_text_198,
-        "Drag the lower-right corner to resize" to R.string.ui_text_199
+        "Drag the lower-right corner to resize" to R.string.ui_text_199,
+        "Show monthly timetable" to R.string.ui_text_202,
+        "Hide monthly timetable" to R.string.ui_text_203
     )
 
     private val resourceCache = WeakHashMap<Context, MutableMap<String, Resources>>()
