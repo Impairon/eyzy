@@ -2,8 +2,10 @@ package com.abo.avatarblackout
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.BitmapFactory
@@ -14,6 +16,7 @@ import android.graphics.RectF
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import android.view.Gravity
@@ -45,6 +48,8 @@ class AvatarService : AccessibilityService(), ProfileEditorHost {
             "com.whatsapp", "com.whatsapp.w4b", "com.linkedin.android", "org.thunderdog.challegram", "com.instagram.android"
         ) + TELEGRAM
         private const val LINKEDIN = "com.linkedin.android"
+        /** Safety-tick interval while the foreground app needs no masking. */
+        private const val IDLE_TICK_MS = 10_000L
         // view-id fragments that mark a profile picture
 
     }
@@ -104,8 +109,16 @@ class AvatarService : AccessibilityService(), ProfileEditorHost {
         HeadsetTimeAnnouncer(applicationContext, handler)
     }
     private val handler = Handler(Looper.getMainLooper())
-    internal var lastRenderKey: String? = null
-    internal var lastScanAt = 0L
+    /**
+     * Items last handed to the overlay, compared by value so an unchanged scan does not repaint.
+     * null forces the next scan to render. (Replaces the old string "render key".)
+     */
+    internal var lastItems: List<OverlayItem>? = null
+    internal val throttle = ScanThrottle()
+    /** True after a scan found nothing to mask in the foreground app; slows the safety tick down. */
+    internal var idleBackoff = false
+    private val powerManager by lazy(LazyThreadSafetyMode.NONE) { getSystemService(PowerManager::class.java) }
+    private fun isScreenOn() = powerManager?.isInteractive ?: true
     // Decode the 500px source at one-quarter size; the paw is drawn at roughly 32dp.
     private val controlIcon by lazy {
         val options = BitmapFactory.Options().apply { inSampleSize = 4 }
@@ -117,19 +130,53 @@ class AvatarService : AccessibilityService(), ProfileEditorHost {
     // safety net: rescan every second so a missed event or a dropped overlay recovers by itself
     private val tick = object : Runnable {
         override fun run() {
-            if (Prefs.isEnabled(this@AvatarService)) {
-                val interval = if (Prefs.performanceMode(this@AvatarService)) 2000L else 1000L
-                // Accessibility events are the fast path. Do not repeat a full tree traversal
-                // when an event-driven scan has already run during this recovery interval.
-                if (SystemClock.elapsedRealtime() - lastScanAt >= interval) doScan()
-                handler.postDelayed(this, interval)
+            if (!Prefs.isEnabled(this@AvatarService)) return
+            // A dark screen cannot change; the SCREEN_ON receiver restarts the tick.
+            if (!isScreenOn()) return
+            val base = if (Prefs.performanceMode(this@AvatarService)) 2000L else 1000L
+            val interval = if (idleBackoff) IDLE_TICK_MS else base
+            // Accessibility events are the fast path. Do not repeat a full tree traversal
+            // when an event-driven scan has already run during this recovery interval.
+            if (throttle.sinceLastScan(SystemClock.uptimeMillis()) >= interval) doScan()
+            handler.postDelayed(this, interval)
+        }
+    }
+
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            when (intent.action) {
+                Intent.ACTION_SCREEN_OFF -> {
+                    cancelScheduledScan()
+                    handler.removeCallbacks(tick)
+                }
+                Intent.ACTION_SCREEN_ON -> if (Prefs.isEnabled(this@AvatarService)) refresh()
             }
         }
+    }
+    private var screenReceiverRegistered = false
+
+    private fun registerScreenReceiver() {
+        if (screenReceiverRegistered) return
+        registerReceiver(
+            screenReceiver,
+            IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_SCREEN_ON)
+            }
+        )
+        screenReceiverRegistered = true
+    }
+
+    private fun unregisterScreenReceiver() {
+        if (!screenReceiverRegistered) return
+        runCatching { unregisterReceiver(screenReceiver) }
+        screenReceiverRegistered = false
     }
 
     override fun onServiceConnected() {
         instance = this
         wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        registerScreenReceiver()
         addOverlay()
         refresh()
         if (Prefs.headsetTime(this)) headsetAnnouncer.initialize()
@@ -137,8 +184,9 @@ class AvatarService : AccessibilityService(), ProfileEditorHost {
 
     override fun onUnbind(intent: Intent?): Boolean {
         instance = null
+        unregisterScreenReceiver()
         handler.removeCallbacks(tick)
-        handler.removeCallbacks(scan)
+        cancelScheduledScan()
         handler.removeCallbacks(temporaryRevealTimeout)
         temporaryRevealActive = false
         overlay?.let { try { wm.removeView(it) } catch (_: Exception) {} }
@@ -190,7 +238,7 @@ class AvatarService : AccessibilityService(), ProfileEditorHost {
         control = null
         overlay?.let { try { wm.removeViewImmediate(it) } catch (_: Exception) {} }
         overlay = null
-        lastRenderKey = null
+        lastItems = null
         lastEventPackage = ""
         lastEventPackageAt = 0L
         lastKeyboardTop = 0
@@ -219,6 +267,11 @@ class AvatarService : AccessibilityService(), ProfileEditorHost {
         // Window-state/window-list events stay global so leaving a supported app clears the mask.
         if (isContentOrScroll && eventPkg.isNotBlank() && !isRelevantPackage(eventPkg)) return
 
+        val windowChange = eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
+            eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED
+        // The foreground app may have changed: leave idle mode so the next scan re-evaluates it.
+        if (windowChange) idleBackoff = false
+
         if (eventPkg.isNotBlank()) {
             // Our own/System UI events invalidate an older app hint instead of leaving it stale.
             lastEventPackage = eventPkg
@@ -228,35 +281,53 @@ class AvatarService : AccessibilityService(), ProfileEditorHost {
                 0L
             }
         }
+
+        // Typing indicators, timers and counters change text only; they cannot move or create an
+        // avatar, so they do not need a tree walk.
+        if (eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
+            isTextOnlyContentChange(e?.contentChangeTypes ?: 0)
+        ) return
+
         val kbTop = keyboardTop() ?: 0
         if (kbTop != lastKeyboardTop) {
             lastKeyboardTop = kbTop
-            scheduleScan(0L)
+            requestScan(0L)
             return
         }
 
-        val delay = when (eventType) {
+        val perf = Prefs.performanceMode(this)
+        val minGapMs = when (eventType) {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
             AccessibilityEvent.TYPE_WINDOWS_CHANGED -> 0L
-            AccessibilityEvent.TYPE_VIEW_SCROLLED ->
-                if (Prefs.performanceMode(this)) 130L else 65L
-            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED ->
-                if (Prefs.performanceMode(this)) 240L else 110L
+            AccessibilityEvent.TYPE_VIEW_SCROLLED -> if (perf) 200L else 100L
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> if (perf) 350L else 150L
             else -> return
         }
-        scheduleScan(delay)
+        requestScan(minGapMs)
     }
 
-    private fun scheduleScan(delay: Long) {
+    /**
+     * Throttled scan request. The first request after a quiet period runs at once; requests that
+     * arrive during the minimum gap collapse into a single scan at the end of it. Queued scans are
+     * never cancelled by later events (see [ScanThrottle]).
+     */
+    private fun requestScan(minGapMs: Long) {
+        val due = throttle.request(SystemClock.uptimeMillis(), minGapMs) ?: return
         handler.removeCallbacks(scan)
-        if (delay <= 0L) handler.post(scan) else handler.postDelayed(scan, delay)
+        handler.postAtTime(scan, due)
+    }
+
+    internal fun cancelScheduledScan() {
+        handler.removeCallbacks(scan)
+        throttle.cancel()
     }
 
     fun refresh() {
         applyHeadsetFilter()
-        handler.removeCallbacks(scan)
+        cancelScheduledScan()
         handler.removeCallbacks(tick)
-        lastRenderKey = null
+        lastItems = null
+        idleBackoff = false
         invalidateProfileCache()
         control?.refreshOpacity()
         if (Prefs.isEnabled(this)) {
@@ -279,7 +350,7 @@ class AvatarService : AccessibilityService(), ProfileEditorHost {
     fun refreshAppearance(rescan: Boolean = false) {
         control?.refreshOpacity()
         overlay?.invalidate()
-        if (rescan && Prefs.isEnabled(this)) scheduleScan(100L)
+        if (rescan && Prefs.isEnabled(this)) requestScan(100L)
     }
 
     /** Says the time out loud. Also used by the "Say the time now" button in Settings. */
@@ -291,7 +362,7 @@ class AvatarService : AccessibilityService(), ProfileEditorHost {
         temporaryRevealActive = true
         handler.removeCallbacks(temporaryRevealTimeout)
         handler.postDelayed(temporaryRevealTimeout, 12_000L)
-        lastRenderKey = "temporary-reveal"
+        lastItems = emptyList()
         overlay?.setItems(emptyList())
     }
 
@@ -300,7 +371,7 @@ class AvatarService : AccessibilityService(), ProfileEditorHost {
         if (!temporaryRevealActive) return
         temporaryRevealActive = false
         handler.removeCallbacks(temporaryRevealTimeout)
-        lastRenderKey = null
+        lastItems = null
         if (Prefs.isEnabled(this)) doScan() else overlay?.setItems(emptyList())
     }
 
@@ -459,6 +530,16 @@ class AvatarService : AccessibilityService(), ProfileEditorHost {
         cachedHasProfilePackage = ""
     }
 
-    override fun doScan(): Boolean = scanNow()
+    override fun doScan(): Boolean {
+        throttle.onScanStarted(SystemClock.uptimeMillis())
+        handler.removeCallbacks(scan)           // a scan starting now makes any queued one redundant
+        val startNs = System.nanoTime()
+        try {
+            return scanNow()
+        } finally {
+            val ns = System.nanoTime() - startNs
+            throttle.onScanFinished(ns / 1_000_000L)
+        }
+    }
 
 }

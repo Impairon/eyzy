@@ -27,20 +27,23 @@ internal class ScreenScanner(
 
     private val scanBounds = Array(46) { Rect() }
     internal var lastNodeCount: Int = 0
+    /** Preferences and display metrics for the scan in progress; set once at the start of [scan]. */
+    private var style: ScanStyle = ScanStyle.read(context)
 
     fun scan(
         root: AccessibilityNodeInfo,
         packageName: String,
-        maskMode: Prefs.MaskMode
+        scanStyle: ScanStyle
     ): List<OverlayItem> {
+        style = scanStyle
         val sc = Scan()
         val structure = walk(root, sc, 0)
         lastNodeCount = sc.nodeCount
         if (structure != null) {
             AvatarDetectionEngine.detectAll(
                 structure,
-                context.resources.displayMetrics.density,
-                context.resources.displayMetrics.heightPixels
+                style.density,
+                style.screenH
             ).forEach { candidate ->
                 val mask = candidate.mask
                 sc.items.add(
@@ -54,7 +57,7 @@ internal class ScreenScanner(
         }
 
         val out = ArrayList<OverlayItem>()
-        if (maskMode == Prefs.MaskMode.SIMPLE) {
+        if (style.mode == Prefs.MaskMode.SIMPLE) {
             if (packageName in telegramPackages) {
                 if (!sc.hasInput) tgListLine(sc, out) else tgChat(sc, out)
             } else {
@@ -80,21 +83,22 @@ internal class ScreenScanner(
             sc.nodeCount++
             val bounds = scanBounds[depth]
             n.getBoundsInScreen(bounds)
-            val stable = Rect(bounds)
+            // NodeBounds is immutable, so it copies the numbers; no Rect is allocated per node.
+            val nodeBounds = NodeBounds(bounds.left, bounds.top, bounds.right, bounds.bottom)
             val cls = n.className?.toString().orEmpty()
             val pkg = n.packageName?.toString().orEmpty()
             if (cls.contains("EditText")) sc.hasInput = true
     
             if (runCatching { n.isPassword }.getOrDefault(false)) {
-                return NodeInfo("", "<password-field>", null,
-                    NodeBounds(stable.left, stable.top, stable.right, stable.bottom), true)
+                return NodeInfo("", "<password-field>", null, nodeBounds, true)
             }
             if (n.isScrollable || cls.contains("RecyclerView") || cls.contains("ListView") || cls.contains("ScrollView")) {
-                if (sc.scrollRect == null || stable.area() > sc.scrollRect!!.area()) sc.scrollRect = Rect(stable)
+                if (sc.scrollRect == null || bounds.area() > sc.scrollRect!!.area()) sc.scrollRect = Rect(bounds)
             }
             val telegramList = pkg in telegramPackages &&
                 (cls.contains("RecyclerView") || cls.contains("RecyclerListView"))
-            val listBounds = if (telegramList) stable else null
+            // scanBounds[depth] is untouched while this node's children (depth + 1 and deeper) are walked
+            val listBounds = if (telegramList) bounds else null
             if (listBounds != null) {
                 val current = sc.listRect
                 if (current == null || listBounds.area() > current.area()) sc.listRect = Rect(listBounds)
@@ -116,7 +120,7 @@ internal class ScreenScanner(
             }
             return NodeInfo(
                 pkg = pkg, className = cls, viewId = runCatching { n.viewIdResourceName }.getOrNull(),
-                bounds = NodeBounds(stable.left, stable.top, stable.right, stable.bottom),
+                bounds = nodeBounds,
                 visible = true, children = children,
                 clickable = runCatching { n.isClickable }.getOrDefault(false),
                 scrollable = runCatching { n.isScrollable }.getOrDefault(false),
@@ -127,7 +131,7 @@ internal class ScreenScanner(
     
         private fun lineFor(sc: Scan): OverlayItem? {
             if (sc.avatarRects.isEmpty()) return null
-            val dp = context.resources.displayMetrics.density
+            val dp = style.density
             val centers = sc.avatarRects.map { it.centerX() }.sorted()
             val center = centers[centers.size / 2]
             val scroll = sc.scrollRect
@@ -136,23 +140,23 @@ internal class ScreenScanner(
                 scroll?.top ?: sc.avatarRects.minOf { it.top }
             )
             val bottom = (scroll?.bottom ?: sc.avatarRects.maxOf { it.bottom })
-                .coerceAtMost(context.resources.displayMetrics.heightPixels)
+                .coerceAtMost(style.screenH)
             if (bottom <= top) return null
-            val width = (Prefs.lineThicknessDp(context) * dp).toInt()
+            val width = style.lineWidthPx
             return OverlayItem(
                 Rect(center - width / 2, top, center + width / 2, bottom),
-                Rect(0, top, context.resources.displayMetrics.widthPixels, bottom)
+                Rect(0, top, style.screenW, bottom)
             )
         }
     
         private fun tgListLine(sc: Scan, out: MutableList<OverlayItem>) {
             val row = sc.tgRows.firstOrNull() ?: return
             val list = sc.listRect ?: row.clip ?: return
-            val dp = context.resources.displayMetrics.density
-            val width = (Prefs.lineThicknessDp(context) * dp).toInt()
+            val dp = style.density
+            val width = style.lineWidthPx
             val center = row.rect.centerX()
             val top = max((93 * dp).toInt(), list.top)
-            val bottom = list.bottom.coerceAtMost(context.resources.displayMetrics.heightPixels)
+            val bottom = list.bottom.coerceAtMost(style.screenH)
             if (bottom > top) {
                 out.add(OverlayItem(
                     Rect(center - width / 2, top, center + width / 2, bottom),
@@ -205,9 +209,9 @@ internal class ScreenScanner(
         private fun telegramRow(c: AccessibilityNodeInfo, list: Rect, out: MutableList<OverlayItem>) {
             if (!c.isVisibleToUser || c.childCount == 0 || !hasContactRowStructure(c, 0)) return
             val row = Rect().also { c.getBoundsInScreen(it) }
-            if (row.isEmpty || row.width() < context.resources.displayMetrics.widthPixels * 0.9f) return
+            if (row.isEmpty || row.width() < style.screenW * 0.9f) return
     
-            val dp = context.resources.displayMetrics.density
+            val dp = style.density
             val visibleClip = Rect(row)
             if (!visibleClip.intersect(list)) return
     
@@ -240,7 +244,7 @@ internal class ScreenScanner(
                             // Rebuild the missing part from the visible edge, then clip to the row.
                             if (height.toFloat() / width < 0.25f) continue
                             val clippedAtBottom = avatar.centerY() >
-                                context.resources.displayMetrics.heightPixels / 2
+                                style.screenH / 2
                             if (clippedAtBottom) {
                                 Rect(avatar.left, avatar.top, avatar.right, avatar.top + width)
                             } else {
@@ -281,7 +285,7 @@ internal class ScreenScanner(
         private fun telegramMsgRow(c: AccessibilityNodeInfo, out: MutableList<Rect>) {
             if (!c.isVisibleToUser || c.className?.contains("ViewGroup") != true) return
             val r = Rect(); c.getBoundsInScreen(r)
-            if (r.width() < context.resources.displayMetrics.widthPixels * 0.9f) return
+            if (r.width() < style.screenW * 0.9f) return
             out.add(r)
         }
     
@@ -292,12 +296,12 @@ internal class ScreenScanner(
     
         private fun tgChat(sc: Scan, out: MutableList<OverlayItem>) {
             val list = sc.listRect ?: return
-            val dp = context.resources.displayMetrics.density
+            val dp = style.density
             // skip date pills / service lines (too short for an avatar) and rows cut off at the bottom
             val rows = sc.msgRows.filter { it.height() >= 44 * dp && it.bottom < list.bottom - 2 }
             if (rows.isEmpty()) return
             val toolbarBottom = (93 * dp).toInt()
-            if (Prefs.maskMode(context) == Prefs.MaskMode.SIMPLE) {
+            if (style.mode == Prefs.MaskMode.SIMPLE) {
                 val top = max(toolbarBottom, rows.minOf { it.top })
                 val bottom = rows.maxOf { it.bottom }.coerceAtMost(list.bottom)
                 val column = Rect(
@@ -324,17 +328,17 @@ internal class ScreenScanner(
         }
     
         private fun maskFor(r: Rect): Rect {
-            return if (Prefs.maskMode(context) == Prefs.MaskMode.DYNAMIC) circleFor(r) else barFor(r)
+            return if (style.mode == Prefs.MaskMode.DYNAMIC) circleFor(r) else barFor(r)
         }
     
         private fun barFor(r: Rect): Rect {
-            val width = (Prefs.lineThicknessDp(context) * context.resources.displayMetrics.density).toInt()
+            val width = style.lineWidthPx
             val center = (r.left + r.right) / 2
             return Rect(center - width / 2, r.top, center + width / 2, r.bottom)
         }
     
         private fun circleFor(r: Rect): Rect {
-            val size = (Prefs.circleSizeDp(context) * context.resources.displayMetrics.density).toInt()
+            val size = style.circleSizePx
             val actual = minOf(size, r.width(), r.height())
             val cx = (r.left + r.right) / 2
             val cy = (r.top + r.bottom) / 2
