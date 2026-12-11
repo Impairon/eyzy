@@ -202,4 +202,6 @@
     <string name="ui_text_199" formatted="false">اسحب الزاوية السفلية اليمنى لتغيير الحجم</string>
     <string name="ui_text_200" formatted="false">تم حفظ الفحص في مجلد swizy_scans</string>
     <string name="ui_text_201" formatted="false">مشاركة تقرير الفحص</string>
+    <string name="ui_text_202" formatted="false">عرض جدول الشهر</string>
+    <string name="ui_text_203" formatted="false">إخفاء جدول الشهر</string>
 </resources>
