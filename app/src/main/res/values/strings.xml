@@ -202,4 +202,6 @@
     <string name="ui_text_199" formatted="false">Drag the lower-right corner to resize</string>
     <string name="ui_text_200" formatted="false">Scan saved to swizy_scans</string>
     <string name="ui_text_201" formatted="false">Share diagnostic scan</string>
+    <string name="ui_text_202" formatted="false">Show monthly timetable</string>
+    <string name="ui_text_203" formatted="false">Hide monthly timetable</string>
 </resources>
