@@ -58,21 +58,34 @@ internal fun AvatarService.saveProfileRectsInternal(rects: List<Rect>) {
 }
 
 
+/** Top edge of the on-screen keyboard (smallest positive top among input-method windows), or null. */
+internal fun keyboardTopOf(all: List<AccessibilityWindowInfo>): Int? {
+    var top: Int? = null
+    val bounds = Rect()
+    for (w in all) {
+        if (w.type != AccessibilityWindowInfo.TYPE_INPUT_METHOD) continue
+        bounds.setEmpty()
+        runCatching { w.getBoundsInScreen(bounds) }
+        if (bounds.top > 0 && (top == null || bounds.top < top)) top = bounds.top
+    }
+    return top
+}
+
+/** AccessibilityWindowInfo objects are pooled on API < 33; return them when done. */
+@Suppress("DEPRECATION")
+internal fun recycleWindows(all: List<AccessibilityWindowInfo>) {
+    if (android.os.Build.VERSION.SDK_INT < 33) all.forEach { runCatching { it.recycle() } }
+}
+
 internal fun AvatarService.keyboardTop(): Int? {
-    // Cache for 100ms so multiple manualDisplayRect calls in one scan don't re-query windows
-    val now = System.currentTimeMillis()
+    // Cache for 100ms. foregroundWindow() refreshes this cache during every scan, so the window
+    // list is normally queried once per scan cycle rather than once per caller.
+    val now = android.os.SystemClock.uptimeMillis()
     if (cachedKeyboardTop != null && now - cachedKeyboardTopTime < 100) return cachedKeyboardTop
     cachedKeyboardTopTime = now
-    cachedKeyboardTop = windows.asSequence()
-        .filter { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
-        .mapNotNull { window ->
-            Rect().also { bounds ->
-                runCatching { window.getBoundsInScreen(bounds) }.getOrNull()
-            }
-        }
-        .map { it.top }
-        .filter { it > 0 }
-        .minOrNull()
+    val all = windows
+    cachedKeyboardTop = keyboardTopOf(all)
+    recycleWindows(all)
     return cachedKeyboardTop
 }
 

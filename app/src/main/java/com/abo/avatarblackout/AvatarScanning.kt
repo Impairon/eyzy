@@ -35,14 +35,26 @@ import java.util.Locale
 
 internal fun Rect.area() = width() * height()
 
+/** Orders application windows: focused first, then active, then topmost layer. */
+private fun isBetterForeground(a: AccessibilityWindowInfo, b: AccessibilityWindowInfo): Boolean {
+    if (a.isFocused != b.isFocused) return a.isFocused
+    if (a.isActive != b.isActive) return a.isActive
+    return a.layer > b.layer
+}
+
 internal fun AvatarService.foregroundWindow(): Pair<String, AccessibilityNodeInfo>? {
-    val window = windows.asSequence()
-        .filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
-        .maxWithOrNull(
-            compareBy<AccessibilityWindowInfo> { it.isFocused }
-                .thenBy { it.isActive }
-                .thenBy { it.layer }
-        ) ?: return null
+    // One window-list binder call per scan. The same list also gives the keyboard position, so
+    // refresh that cache here instead of letting keyboardTop() query the window list again.
+    val all = windows
+    var best: AccessibilityWindowInfo? = null
+    for (w in all) {
+        if (w.type == AccessibilityWindowInfo.TYPE_APPLICATION &&
+            (best == null || isBetterForeground(w, best))
+        ) best = w
+    }
+    cachedKeyboardTop = keyboardTopOf(all)
+    cachedKeyboardTopTime = SystemClock.uptimeMillis()
+    val window = best ?: run { recycleWindows(all); return null }
 
     return runCatching {
         val root = if (Build.VERSION.SDK_INT >= 33) {
@@ -57,7 +69,7 @@ internal fun AvatarService.foregroundWindow(): Pair<String, AccessibilityNodeInf
         } else {
             packageName to root
         }
-    }.getOrNull()
+    }.getOrNull().also { recycleWindows(all) }
 }
 
 internal val relevanceCache = HashMap<String, Boolean>()
@@ -97,14 +109,13 @@ internal fun AvatarService.scanNow(): Boolean {
         screenScanner.lastNodeCount = 0
         android.os.Trace.beginSection("swizy.scan")
     }
-    lastScanAt = SystemClock.elapsedRealtime()
     var rootToRecycle: AccessibilityNodeInfo? = null
     try {
         // The Quick Settings master switch is authoritative. Lifecycle callbacks and delayed
         // scans must never resurrect profile boxes or the floating paw while it is off.
         if (!Prefs.isEnabled(this)) {
             overlay?.setStyle(false, false, Color.BLACK, 255)
-            lastRenderKey = "empty"
+            lastItems = emptyList()
             overlay?.setItems(emptyList())
             manualSessionActive = false
             removeControl()
@@ -112,12 +123,14 @@ internal fun AvatarService.scanNow(): Boolean {
             return false
         }
         if (temporaryRevealActive) {
-            lastRenderKey = "temporary-reveal"
+            lastItems = emptyList()
             overlay?.setItems(emptyList())
             return false
         }
         ensureOverlay()
         val maskMode = Prefs.maskMode(this)
+        // Read every scan-time preference and display metric once, not once per detected avatar.
+        val style = ScanStyle.read(this, maskMode)
         val overlayColor = when (Prefs.boxColor(this)) {
             Prefs.BoxColor.BLACK -> Color.BLACK
             Prefs.BoxColor.PURPLE -> Color.rgb(139, 92, 246)
@@ -184,12 +197,15 @@ internal fun AvatarService.scanNow(): Boolean {
             !isTarget &&
             profileCreationId == null
         ) {
-            if (lastRenderKey != "empty") {
-                lastRenderKey = "empty"
+            if (lastItems?.isEmpty() != true) {
+                lastItems = emptyList()
                 overlay?.setItems(emptyList())
             }
+            // Nothing here needs masking: let the safety tick idle until the window changes.
+            idleBackoff = true
             return true
         }
+        idleBackoff = false
         val manualItems = if (manualVisible && currentManualRects.isNotEmpty()) {
             currentManualRects.map { OverlayItem(manualDisplayRect(it), forceRect = true) }
         } else emptyList()
@@ -208,7 +224,7 @@ internal fun AvatarService.scanNow(): Boolean {
                 it.first == activePackage && it.first in AvatarService.TARGETS
             }?.second
             if (activeRoot != null) {
-                out.addAll(screenScanner.scan(activeRoot, activePackage, maskMode))
+                out.addAll(screenScanner.scan(activeRoot, activePackage, style))
             }
         }
         // if a big container and a bigger-than-half child both matched, keep the child
@@ -222,12 +238,10 @@ internal fun AvatarService.scanNow(): Boolean {
         manualItems.asReversed().forEach { manual ->
             if (uniqueItems.none { it.rect == manual.rect }) uniqueItems.add(0, manual)
         }
-        val renderKey = uniqueItems.joinToString("|") {
-            "${it.rect.left},${it.rect.top},${it.rect.right},${it.rect.bottom}," +
-            "${it.clip?.left},${it.clip?.top},${it.clip?.right},${it.clip?.bottom},${it.forceRect}"
-        }
-        if (renderKey != lastRenderKey) {
-            lastRenderKey = renderKey
+        // OverlayItem is a data class of Rects, so list equality is a cheap value comparison;
+        // no per-scan string is built just to detect "nothing changed".
+        if (uniqueItems != lastItems) {
+            lastItems = uniqueItems
             overlay?.setItems(uniqueItems)
         }
         return true

@@ -36,6 +36,10 @@ android {
         versionCode = buildVersionCode
         versionName = buildVersionName
     }
+    buildFeatures {
+        // The debug telemetry (ScanStats) reads BuildConfig.DEBUG; AGP 9 no longer generates it by default.
+        buildConfig = true
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
