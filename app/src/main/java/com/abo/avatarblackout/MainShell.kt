@@ -204,7 +204,9 @@ internal fun MainActivity.openPage(
         3 -> showQibla()
         4 -> showSettings()
     }
-    localizeTree(content)
+    // Prayer's builder localizes its content itself because it is also called directly
+    // after permission grants and background refreshes. Avoid walking its full view tree twice.
+    if (currentPage != 2) localizeTree(content)
     // A short content cross-fade softens page changes without animating layout
     // or keeping the previous page alive in memory.
     content.animate().cancel()
