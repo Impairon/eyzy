@@ -74,42 +74,66 @@ internal fun MainActivity.monthlyPrayerCard(): View = card("Monthly prayer timet
         setPadding(0, dp(4), 0, dp(10))
     }
     body.addView(monthTitle)
-    val cacheMatchesCurrentLocation = Prefs.prayerMonth(this) == currentMonthCacheKey()
-    val rows = if (cacheMatchesCurrentLocation) parseMonthlyPrayerTimes(Prefs.prayerMonthTimes(this)) else emptyList()
-    if (rows.isEmpty()) {
-        addText(body, "No monthly timetable cached yet. Connect once to download it.")
-    } else {
-        val table = TableLayout(this)
-        fun addTableRow(values: List<String>, header: Boolean) {
-            val row = TableRow(this)
-            values.forEachIndexed { index, value ->
-                val cell = TextView(this).apply {
-                    text = value
-                    textSize = if (header) 11f else 12f
-                    typeface = if (header) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-                    setTextColor(if (header) purple else Color.WHITE)
-                    gravity = Gravity.CENTER
-                    setPadding(dp(3), dp(8), dp(3), dp(8))
-                    if (header) setBackgroundColor(panelRaised)
-                }
-                row.addView(cell, TableRow.LayoutParams(
-                    if (index == 0) dp(42) else dp(62), dp(40)
-                ))
-            }
-            table.addView(row)
-            if (!header) {
-                table.addView(View(this).apply { setBackgroundColor(border) },
-                    TableLayout.LayoutParams(-1, dp(1)))
-            }
-        }
-        addTableRow(listOf("Date", "Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"), true)
-        rows.forEach { addTableRow(it, false) }
-        val horizontal = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = true
-            addView(table)
-        }
-        body.addView(horizontal, LinearLayout.LayoutParams(-1, -2))
+
+    // A month contains up to 31 rows and roughly 190 TextViews. Do not parse the
+    // JSON or inflate that entire table while the user is merely opening Prayer.
+    val tableContainer = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        visibility = View.GONE
     }
+    val toggle = actionButton("Show monthly timetable")
+    var tableBuilt = false
+    var expanded = false
+    toggle.setOnClickListener {
+        expanded = !expanded
+        if (expanded && !tableBuilt) {
+            val cacheMatchesCurrentLocation = Prefs.prayerMonth(this) == currentMonthCacheKey()
+            val rows = if (cacheMatchesCurrentLocation) {
+                parseMonthlyPrayerTimes(Prefs.prayerMonthTimes(this))
+            } else {
+                emptyList()
+            }
+            if (rows.isEmpty()) {
+                addText(tableContainer, "No monthly timetable cached yet. Connect once to download it.")
+            } else {
+                val table = TableLayout(this)
+                fun addTableRow(values: List<String>, header: Boolean) {
+                    val row = TableRow(this)
+                    values.forEachIndexed { index, value ->
+                        val cell = TextView(this).apply {
+                            text = value
+                            textSize = if (header) 11f else 12f
+                            typeface = if (header) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                            setTextColor(if (header) purple else Color.WHITE)
+                            gravity = Gravity.CENTER
+                            setPadding(dp(3), dp(8), dp(3), dp(8))
+                            if (header) setBackgroundColor(panelRaised)
+                        }
+                        row.addView(cell, TableRow.LayoutParams(
+                            if (index == 0) dp(42) else dp(62), dp(40)
+                        ))
+                    }
+                    table.addView(row)
+                    if (!header) {
+                        table.addView(View(this).apply { setBackgroundColor(border) },
+                            TableLayout.LayoutParams(-1, dp(1)))
+                    }
+                }
+                addTableRow(listOf("Date", "Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"), true)
+                rows.forEach { addTableRow(it, false) }
+                val horizontal = HorizontalScrollView(this).apply {
+                    isHorizontalScrollBarEnabled = true
+                    addView(table)
+                }
+                tableContainer.addView(horizontal, LinearLayout.LayoutParams(-1, -2))
+            }
+            tableBuilt = true
+        }
+        tableContainer.visibility = if (expanded) View.VISIBLE else View.GONE
+        toggle.text = if (expanded) translate("Hide monthly timetable") else translate("Show monthly timetable")
+    }
+    body.addView(toggle)
+    body.addView(tableContainer, LinearLayout.LayoutParams(-1, -2))
 }
 
 internal fun MainActivity.parseMonthlyPrayerTimes(json: String): List<List<String>> {
